@@ -1,39 +1,58 @@
 /**
  * ADVENTURES OF LOLO - GBA EDITION
- * Game Boy Advance Status Header & HUD
- * Inspired by The Legend of Zelda: The Minish Cap & Golden Sun
+ * Game Boy Advance Status Header & HUD with extracted Ninja Adventure pixel sprites
+ * Displays Lives, Hearts Remaining, Magic Shots, and Room Special Powers (Hammer, Bridge, Arrow Rotate)
  */
 
 import React, { useState } from 'react';
-import { RoomDefinition, PlayerState, HeartFramer } from '../game/types';
+import { RoomDefinition, PlayerState, HeartFramer, SpecialPowerType } from '../game/types';
+import { HeroSkin, spriteAtlas, SpriteKey } from '../game/spriteAtlas';
 import { sound } from '../game/sound';
-import { Volume2, VolumeX, RotateCcw, Undo2, HelpCircle, Pause, Sparkles } from 'lucide-react';
+import { Volume2, VolumeX, RotateCcw, Undo2, HelpCircle, Pause, RefreshCw, Box } from 'lucide-react';
+import { PixelSpriteIcon } from './PixelSpriteIcon';
+
+export type GraphicsMode = '3D_ALBW' | '2D_GBA';
 
 interface NESHudProps {
   currentLevel: RoomDefinition;
   player: PlayerState;
   hearts: HeartFramer[];
+  heroSkin: HeroSkin;
+  graphicsMode: GraphicsMode;
+  onToggleGraphicsMode: () => void;
   onResetRoom: () => void;
   onUndo: () => void;
+  onUsePower: () => void;
   onPause: () => void;
   crtEnabled: boolean;
   onToggleCrt: () => void;
+}
+
+function getPowerMeta(type: SpecialPowerType): { label: string; sprite?: SpriteKey } {
+  if (type === 'HAMMER') return { label: 'MARTELO', sprite: 'POWER_HAMMER' };
+  if (type === 'BRIDGE') return { label: 'PONTE', sprite: 'RAFT_BOAT' };
+  return { label: 'GIRAR SETA' };
 }
 
 export const NESHud: React.FC<NESHudProps> = ({
   currentLevel,
   player,
   hearts,
+  heroSkin,
+  graphicsMode,
+  onToggleGraphicsMode,
   onResetRoom,
   onUndo,
-  onPause,
-  crtEnabled,
-  onToggleCrt
+  onUsePower,
+  onPause
 }) => {
   const [showHint, setShowHint] = useState(false);
   const [isMuted, setIsMuted] = useState(sound.getIsMuted());
 
-  const remainingHearts = hearts.filter(h => !h.collected).length;
+  const collectedHearts = hearts.filter(h => h.collected).length;
+  const remainingHearts = hearts.length - collectedHearts;
+  const heroSpriteKey = spriteAtlas.getHeroSpriteKey(heroSkin);
+  const powerMeta = player.powerType ? getPowerMeta(player.powerType) : null;
 
   const toggleMute = () => {
     const next = sound.toggleMute();
@@ -43,16 +62,16 @@ export const NESHud: React.FC<NESHudProps> = ({
   return (
     <div className="w-full max-w-[468px] flex flex-col gap-2 font-pixel text-xs text-amber-100">
       {/* Top Banner: World Name & Room */}
-      <div className="flex items-center justify-between px-3.5 py-2.5 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border-2 border-amber-500/50 rounded-xl shadow-lg">
+      <div className="flex items-center justify-between px-3.5 py-2 bg-gradient-to-r from-[#141b1b] via-[#3b3643] to-[#141b1b] border-2 border-[#d78b4a]/80 rounded-xl shadow-lg">
         <div className="flex items-center gap-2">
-          <span className="px-2 py-0.5 bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded text-[10px] font-bold">
+          <span className="px-2 py-0.5 bg-[#d78b4a]/25 text-[#ffe18d] border border-[#f1c471]/50 rounded text-[10px] font-bold">
             M{currentLevel.world}-{currentLevel.roomNumber}
           </span>
           <div className="flex flex-col">
-            <span className="text-[11px] font-bold text-slate-100 truncate max-w-[150px] sm:max-w-[180px]">
+            <span className="text-[11px] font-bold text-[#fce2ca] truncate max-w-[155px] sm:max-w-[190px]">
               {currentLevel.name}
             </span>
-            <span className="text-[9px] text-amber-400/80 truncate max-w-[150px]">
+            <span className="text-[9px] text-[#ffbc75] truncate max-w-[155px]">
               {currentLevel.worldName}
             </span>
           </div>
@@ -61,49 +80,88 @@ export const NESHud: React.FC<NESHudProps> = ({
         {/* Score Readout */}
         <div className="flex items-center gap-1.5 tabular-nums">
           <span className="text-slate-400 text-[9px]">PTS</span>
-          <span className="text-emerald-400 font-bold text-xs">{player.score.toString().padStart(6, '0')}</span>
+          <span className="text-[#adbc3a] font-bold text-xs">{player.score.toString().padStart(6, '0')}</span>
         </div>
       </div>
 
       {/* Main Status Row: Lives, Hearts Remaining, Magic Power */}
-      <div className="grid grid-cols-3 gap-2 px-3 py-2 bg-slate-900/90 border-2 border-indigo-900/60 rounded-xl shadow-md">
-        {/* Lives (Cute GBA Lolo Icon) */}
+      <div className="grid grid-cols-3 gap-2 px-3 py-2 bg-[#1e1b26]/95 border-2 border-[#695953]/80 rounded-xl shadow-md">
+        {/* Lives with real Hero sprite */}
         <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-full bg-gradient-to-b from-blue-400 to-blue-700 border-2 border-blue-300 flex items-center justify-center text-[10px] text-white font-bold shadow-md">
-            L
+          <div className="w-7 h-7 rounded-lg bg-[#141b1b] border border-[#695953] flex items-center justify-center p-0.5">
+            <PixelSpriteIcon spriteKey={heroSpriteKey} alt="Herói" className="w-6 h-6" />
           </div>
           <div className="flex flex-col">
             <span className="text-[8px] text-slate-400">VIDAS</span>
-            <span className="text-xs font-bold text-amber-300 tabular-nums">×{player.lives}</span>
+            <span className="text-xs font-bold text-[#ffe18d] tabular-nums">×{player.lives}</span>
           </div>
         </div>
 
         {/* Hearts Remaining */}
-        <div className="flex items-center justify-center gap-2 border-x border-slate-800 px-2">
-          <div className="w-4 h-4 text-red-500 flex items-center justify-center animate-pulse text-sm">
-            ♥
-          </div>
+        <div className="flex items-center justify-center gap-2 border-x border-[#4e484a] px-2">
+          <PixelSpriteIcon
+            spriteKey={remainingHearts > 0 ? 'HEART_FULL' : 'HEART_EMPTY'}
+            alt="Corações"
+            className="w-6 h-6"
+          />
           <div className="flex flex-col">
             <span className="text-[8px] text-slate-400">RESTAM</span>
-            <span className="text-xs font-bold text-red-400 tabular-nums">{remainingHearts}</span>
+            <span className="text-xs font-bold text-[#ef9597] tabular-nums">{remainingHearts}</span>
           </div>
         </div>
 
-        {/* Magic Power (PW) */}
+        {/* Magic Shots */}
         <div className="flex items-center justify-end gap-2">
           <div className="flex flex-col text-right">
             <span className="text-[8px] text-slate-400">MAGIA</span>
             <div className="flex items-center gap-1 justify-end">
-              <span className="text-xs font-bold text-cyan-300 tabular-nums">{player.shots}</span>
-              <div className="flex gap-1">
-                {Array.from({ length: Math.min(player.shots, 4) }).map((_, i) => (
-                  <div key={i} className="w-2 h-3 bg-gradient-to-b from-cyan-300 to-cyan-500 border border-cyan-100 rounded-sm shadow-sm" />
-                ))}
-              </div>
+              <span className="text-xs font-bold text-[#71ddee] tabular-nums">{player.shots}</span>
+              <PixelSpriteIcon spriteKey="SHURIKEN" alt="Magia" className="w-5 h-5" />
             </div>
           </div>
         </div>
       </div>
+
+      {/* Room Special Power Bar (only shown on rooms with Hammer / Bridge / Arrow Rotate) */}
+      {player.powerType && powerMeta && (
+        <div
+          className={`flex items-center justify-between px-3 py-1.5 rounded-xl border-2 transition-all ${
+            player.powerAvailable && !player.powerUsed
+              ? 'bg-[#3b3643] border-[#ffe18d] shadow-md shadow-amber-900/40'
+              : 'bg-[#141b1b]/90 border-[#4e484a]'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {powerMeta.sprite ? (
+              <PixelSpriteIcon spriteKey={powerMeta.sprite} alt={powerMeta.label} className="w-5 h-5" />
+            ) : (
+              <RefreshCw size={15} className="text-[#ffe18d]" />
+            )}
+            <div className="flex flex-col">
+              <span className="text-[9px] font-bold text-[#ffe18d]">PODER: {powerMeta.label}</span>
+              <span className="text-[8px] text-slate-400">
+                {player.powerUsed
+                  ? 'Já utilizado nesta sala'
+                  : player.powerAvailable
+                  ? 'Vire para o alvo e pressione C ou botão B'
+                  : `Colete ${Math.min(collectedHearts, player.powerHeartsNeeded)}/${player.powerHeartsNeeded} corações`}
+              </span>
+            </div>
+          </div>
+
+          <button
+            onClick={onUsePower}
+            disabled={!player.powerAvailable || player.powerUsed}
+            className={`px-2.5 py-1 rounded-lg text-[9px] font-bold transition-all ${
+              player.powerAvailable && !player.powerUsed
+                ? 'bg-[#f1c471] hover:bg-[#ffe18d] text-[#141b1b] active:scale-95'
+                : 'bg-[#2a2633] text-slate-500 cursor-not-allowed'
+            }`}
+          >
+            {player.powerUsed ? 'USADO' : player.powerAvailable ? 'USAR (C)' : 'BLOQ.'}
+          </button>
+        </div>
+      )}
 
       {/* Quick Action Toolbar */}
       <div className="flex items-center justify-between gap-1 text-[10px]">
@@ -128,6 +186,19 @@ export const NESHud: React.FC<NESHudProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5">
+          <button
+            onClick={onToggleGraphicsMode}
+            title="Alternar gráfico: 3D Diorama (A Link Between Worlds) / 2D Pixel Art"
+            className={`flex items-center gap-1 px-2 py-1.5 rounded-lg border transition-colors ${
+              graphicsMode === '3D_ALBW'
+                ? 'bg-[#3b3643] border-[#f1c471]/80 text-[#ffe18d]'
+                : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-300'
+            }`}
+          >
+            <Box size={13} />
+            <span className="text-[9px] font-bold">{graphicsMode === '3D_ALBW' ? '3D' : '2D'}</span>
+          </button>
+
           <button
             onClick={() => setShowHint(!showHint)}
             title="Dica do quebra-cabeça"
@@ -156,8 +227,8 @@ export const NESHud: React.FC<NESHudProps> = ({
 
       {/* Puzzle Hint Banner */}
       {showHint && (
-        <div className="p-3 bg-amber-950/90 border border-amber-500/80 rounded-xl text-[10px] text-amber-100 leading-relaxed shadow-lg animate-fadeIn">
-          <span className="font-bold text-amber-400 mr-1.5">💡 DICA:</span>
+        <div className="p-3 bg-amber-950/90 border border-amber-500/80 rounded-xl text-[10px] text-amber-100 leading-relaxed shadow-lg">
+          <span className="font-bold text-amber-400 mr-1.5">DICA:</span>
           {currentLevel.hint}
         </div>
       )}

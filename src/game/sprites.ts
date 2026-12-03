@@ -1,377 +1,448 @@
 /**
- * ADVENTURES OF LOLO - GBA EDITION
- * Game Boy Advance Pixel Art Sprite & Environment Renderer
- * Inspired by The Legend of Zelda: The Minish Cap & Golden Sun
+ * ADVENTURES OF LOLO - GBA EDITION (NINJA ADVENTURE SPRITE PACK)
+ * Renders crisp pixel-art sprites extracted from the attached Ninja Adventure sheets
+ * paired with the exact official color palette from Palette_769f5ae6.png.
  */
 
 import {
   Direction,
-  TileType,
   WorldTheme,
-  EnemyType,
   HeartFramer,
   EmeraldFramer,
   JewelChest,
   Enemy,
   MagicShot,
+  Fireball,
   LaserBeam,
-  PlayerState,
-  Particle
+  PlayerState
 } from './types';
+import { spriteAtlas, SpriteKey, HeroSkin } from './spriteAtlas';
 
 export class GBASpriteRenderer {
-  // GBA 15-Bit Rich Color Palettes
+  // Exact colors extracted from Palette_769f5ae6.png
   static readonly PALETTES = {
-    // Player Lolo: Rich multi-shade blue sphere
-    LOLO: {
-      HIGHLIGHT: '#93c5fd',
-      BODY_LIGHT: '#60a5fa',
-      BODY_MAIN: '#2563eb',
-      BODY_SHADOW: '#1d4ed8',
-      BODY_DEEP: '#1e3a8a',
-      OUTLINE: '#0f172a',
-      EYE_WHITE: '#ffffff',
-      EYE_IRIS: '#0284c7',
-      EYE_PUPIL: '#0c4a6e',
-      CHEEK: '#f472b6',
-      BOOT_LIGHT: '#d97706',
-      BOOT_MAIN: '#92400e',
-      BOOT_DARK: '#451a03',
-      BUCKLE: '#fef08a',
-      SHADOW: 'rgba(15, 23, 42, 0.4)'
-    },
+    OUTLINE: '#141b1b',
 
-    // World 1: Royal Castle (Minish Cap Hyrule Castle style)
+    // World 1: Royal Village & Castle (Warm Sandstone / Terracotta from Example 1-3)
     CASTLE: {
-      FLOOR_1: '#cbd5e1',
-      FLOOR_2: '#94a3b8',
-      FLOOR_LINE: '#64748b',
-      WALL_TOP: '#f8fafc',
-      WALL_MAIN: '#64748b',
-      WALL_SHADOW: '#334155',
-      WALL_DEEP: '#1e293b',
-      BANNER_RED: '#dc2626',
-      BANNER_GOLD: '#f59e0b',
-      WATER: '#0284c7',
-      WATER_LIGHT: '#38bdf8',
-      WATER_DEEP: '#0369a1'
+      FLOOR_1: '#ffcb8d',
+      FLOOR_2: '#ffbc75',
+      FLOOR_ACCENT: '#eecf9b',
+      FLOOR_LINE: '#d78b4a',
+      WALL_TOP: '#fce2ca',
+      WALL_MAIN: '#d2b37d',
+      WALL_SHADOW: '#a3754e',
+      WALL_DEEP: '#695953',
+      WATER: '#71ddee',
+      WATER_LIGHT: '#8feff1',
+      WATER_DEEP: '#2d697b',
+      WATER_FOAM: '#f2eaf1'
     },
 
-    // World 2: Enchanted Gardens (Minish Cap Forest / Field style)
+    // World 2: Enchanted Gardens (Lush Meadow & Woodland from Example 4-5)
     GARDENS: {
-      FLOOR_1: '#4ade80',
-      FLOOR_2: '#22c55e',
-      FLOOR_LINE: '#15803d',
-      FLOWER_WHITE: '#ffffff',
-      FLOWER_RED: '#ef4444',
-      WALL_TOP: '#86efac',
-      WALL_MAIN: '#15803d',
-      WALL_SHADOW: '#14532d',
-      WALL_DEEP: '#052e16',
-      TREE_LIGHT: '#86efac',
-      TREE_MAIN: '#22c55e',
-      TREE_SHADOW: '#166534',
-      TREE_TRUNK: '#78350f',
-      WATER: '#06b6d4',
-      WATER_LIGHT: '#67e8f9',
-      WATER_DEEP: '#0e7490'
+      FLOOR_1: '#adbc3a',
+      FLOOR_2: '#74a334',
+      FLOOR_ACCENT: '#56864c',
+      FLOOR_LINE: '#345a52',
+      WALL_TOP: '#adbc3a',
+      WALL_MAIN: '#74a334',
+      WALL_SHADOW: '#56864c',
+      WALL_DEEP: '#345a52',
+      WATER: '#79b8ce',
+      WATER_LIGHT: '#8feff1',
+      WATER_DEEP: '#2d697b',
+      WATER_FOAM: '#f2eaf1'
     },
 
-    // World 3: Crystal Cavern (Golden Sun Dungeon / Cave style)
+    // World 3: Crystal Cavern (Slate & Teal Gems)
     CRYSTAL_CAVERN: {
-      FLOOR_1: '#334155',
-      FLOOR_2: '#1e293b',
-      FLOOR_LINE: '#0f172a',
-      WALL_TOP: '#64748b',
-      WALL_MAIN: '#334155',
-      WALL_SHADOW: '#1e293b',
-      WALL_DEEP: '#020617',
-      CRYSTAL_LIGHT: '#67e8f9',
-      CRYSTAL_MAIN: '#06b6d4',
-      CRYSTAL_SHADOW: '#0891b2',
-      WATER: '#0f766e',
-      WATER_LIGHT: '#2dd4bf',
-      WATER_DEEP: '#115e59'
+      FLOOR_1: '#4e484a',
+      FLOOR_2: '#3b3643',
+      FLOOR_ACCENT: '#543c52',
+      FLOOR_LINE: '#141b1b',
+      WALL_TOP: '#abc2bc',
+      WALL_MAIN: '#5f7160',
+      WALL_SHADOW: '#345a52',
+      WALL_DEEP: '#141b1b',
+      WATER: '#2d697b',
+      WATER_LIGHT: '#71ddee',
+      WATER_DEEP: '#141b1b',
+      WATER_FOAM: '#b8dce5'
     },
 
-    // World 4: Sun Temple (Golden Sun Desert / Sandstone style)
+    // World 4: Sun Temple (Golden Ochre & Molten Lava)
     SUN_TEMPLE: {
-      FLOOR_1: '#fde047',
-      FLOOR_2: '#eab308',
-      FLOOR_LINE: '#ca8a04',
-      WALL_TOP: '#fef08a',
-      WALL_MAIN: '#d97706',
-      WALL_SHADOW: '#92400e',
-      WALL_DEEP: '#451a03',
-      LAVA_LIGHT: '#fef08a',
-      LAVA_MAIN: '#f97316',
-      LAVA_DEEP: '#c2410c',
-      WATER: '#0284c7',
-      WATER_LIGHT: '#38bdf8',
-      WATER_DEEP: '#0369a1'
+      FLOOR_1: '#f1c471',
+      FLOOR_2: '#ffad5d',
+      FLOOR_ACCENT: '#ffe18d',
+      FLOOR_LINE: '#d78b4a',
+      WALL_TOP: '#ffe18d',
+      WALL_MAIN: '#e46d3a',
+      WALL_SHADOW: '#965340',
+      WALL_DEEP: '#695953',
+      LAVA_LIGHT: '#ffe18d',
+      LAVA_MAIN: '#ff9554',
+      LAVA_DEEP: '#d14b34',
+      WATER: '#79b8ce',
+      WATER_LIGHT: '#8feff1',
+      WATER_DEEP: '#2d697b',
+      WATER_FOAM: '#f2eaf1'
     },
 
-    // World 5: Shadow Tower (King Egger's Royal Obsidian Tower)
+    // World 5: Shadow Tower (Royal Plum, Crimson & Gold)
     SHADOW_TOWER: {
-      FLOOR_1: '#3b0764',
-      FLOOR_2: '#1e1b4b',
-      FLOOR_LINE: '#0f172a',
-      CARPET_MAIN: '#991b1b',
-      CARPET_BORDER: '#f59e0b',
-      WALL_TOP: '#a855f7',
-      WALL_MAIN: '#581c87',
-      WALL_SHADOW: '#2e1065',
-      WALL_DEEP: '#1e1b4b',
-      TORCH_FIRE: '#ec4899',
-      WATER: '#4338ca',
-      WATER_LIGHT: '#818cf8',
-      WATER_DEEP: '#312e81'
+      FLOOR_1: '#543c52',
+      FLOOR_2: '#3b3643',
+      FLOOR_ACCENT: '#8f3e56',
+      FLOOR_LINE: '#141b1b',
+      CARPET_MAIN: '#e0394c',
+      CARPET_BORDER: '#f1c471',
+      WALL_TOP: '#d3a2c0',
+      WALL_MAIN: '#8f3e56',
+      WALL_SHADOW: '#543c52',
+      WALL_DEEP: '#141b1b',
+      WATER: '#4a5270',
+      WATER_LIGHT: '#a5608b',
+      WATER_DEEP: '#3b3643',
+      WATER_FOAM: '#d3a2c0'
     }
   };
 
-  // Helper to draw soft drop shadow beneath entities
+  // Helper: draw crisp pixel sprite centered & aspect-preserved inside a cell
+  private static drawSpriteCentered(
+    ctx: CanvasRenderingContext2D,
+    key: SpriteKey,
+    x: number,
+    y: number,
+    size: number,
+    options?: {
+      scale?: number;
+      offsetY?: number;
+      offsetX?: number;
+      flipX?: boolean;
+      rotation?: number;
+      alpha?: number;
+    }
+  ): boolean {
+    const sprite = spriteAtlas.getSprite(key);
+    if (!sprite) return false;
+
+    const scaleFactor = options?.scale ?? 0.94;
+    const maxDim = size * scaleFactor;
+    const ratio = Math.min(maxDim / sprite.width, maxDim / sprite.height);
+    const drawW = Math.round(sprite.width * ratio);
+    const drawH = Math.round(sprite.height * ratio);
+
+    const cx = x + size / 2 + (options?.offsetX ?? 0);
+    const cy = y + size / 2 + (options?.offsetY ?? 0);
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (options?.alpha !== undefined) ctx.globalAlpha = options.alpha;
+    ctx.translate(cx, cy);
+    if (options?.rotation) ctx.rotate(options.rotation);
+    if (options?.flipX) ctx.scale(-1, 1);
+
+    ctx.drawImage(sprite, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.restore();
+    return true;
+  }
+
+  // Soft crisp pixel-art oval shadow beneath entities
   static drawShadow(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number) {
     ctx.save();
-    ctx.fillStyle = 'rgba(10, 15, 30, 0.32)';
+    ctx.fillStyle = 'rgba(20, 27, 27, 0.34)';
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
 
-  // --- TILE & ENVIRONMENT RENDERING ---
+  // --- TILE & ENVIRONMENT RENDERING (Ninja Adventure Palette) ---
 
-  static drawFloor(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, col: number, row: number, theme: WorldTheme) {
+  static drawFloor(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    size: number,
+    col: number,
+    row: number,
+    theme: WorldTheme
+  ) {
     const pal = this.PALETTES[theme] || this.PALETTES.CASTLE;
     const isEven = (col + row) % 2 === 0;
+    const u = size / 16;
 
-    // Base floor tile
+    // Warm base floor tile
     ctx.fillStyle = isEven ? pal.FLOOR_1 : pal.FLOOR_2;
     ctx.fillRect(x, y, size, size);
 
-    // Subtle GBA tile border bevel
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
-    ctx.fillRect(x, y, size, 1.5);
-    ctx.fillRect(x, y, 1.5, size);
+    // Subtle handcrafted tile bevel matching Ninja Adventure ground tiles
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fillRect(x, y, size, u * 0.8);
+    ctx.fillStyle = 'rgba(20, 27, 27, 0.08)';
+    ctx.fillRect(x, y + size - u * 0.8, size, u * 0.8);
 
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
-    ctx.fillRect(x, y + size - 1.5, size, 1.5);
-    ctx.fillRect(x + size - 1.5, y, 1.5, size);
+    const hash = (col * 17 + row * 31) % 19;
 
-    // World-specific tile detailing
-    const u = size / 16;
-    if (theme === 'GARDENS') {
-      // Grass tufts and tiny wildflowers
-      if ((col * 7 + row * 13) % 5 === 0) {
+    if (theme === 'CASTLE') {
+      // Sandy village / courtyard paving stones (Example 1-3 look)
+      if (hash === 2 || hash === 9) {
+        ctx.fillStyle = pal.FLOOR_ACCENT;
+        ctx.fillRect(x + u * 3, y + u * 4, u * 5, u * 3);
         ctx.fillStyle = pal.FLOOR_LINE;
-        ctx.fillRect(x + u * 4, y + u * 4, u * 1.5, u * 3);
-        ctx.fillRect(x + u * 5.5, y + u * 3, u * 1.5, u * 4);
+        ctx.fillRect(x + u * 3, y + u * 7, u * 5, u * 0.8);
+      } else if (hash === 5 || hash === 14) {
+        // Tiny pebble speckles
+        ctx.fillStyle = pal.FLOOR_LINE;
+        ctx.fillRect(x + u * 10, y + u * 11, u * 2, u * 1.5);
+        ctx.fillStyle = '#fce2ca';
+        ctx.fillRect(x + u * 4, y + u * 10, u * 1.5, u * 1.5);
       }
-      if ((col * 3 + row * 11) % 7 === 0) {
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x + u * 11, y + u * 10, u * 2, u * 2);
-        ctx.fillStyle = '#fbbf24';
-        ctx.fillRect(x + u * 11.5, y + u * 10.5, u, u);
+    } else if (theme === 'GARDENS') {
+      // Grass blades & delicate meadow wildflowers (Example 4 & 5)
+      if (hash % 4 === 0) {
+        ctx.fillStyle = pal.FLOOR_ACCENT;
+        ctx.fillRect(x + u * 3, y + u * 5, u * 1.2, u * 2.5);
+        ctx.fillRect(x + u * 5, y + u * 4, u * 1.2, u * 3.5);
       }
-    } else if (theme === 'CASTLE') {
-      // Elegant marble speckles
-      if (isEven) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
-        ctx.fillRect(x + u * 3, y + u * 3, u * 2, u);
-        ctx.fillRect(x + u * 10, y + u * 11, u * 2, u);
+      if (hash === 3) {
+        this.drawSpriteCentered(ctx, 'FLOWER_WHITE', x, y, size, { scale: 0.42, alpha: 0.85 });
+      } else if (hash === 13) {
+        this.drawSpriteCentered(ctx, 'FLOWER_RED', x, y, size, { scale: 0.36, alpha: 0.8 });
       }
     } else if (theme === 'CRYSTAL_CAVERN') {
-      // Subterranean glowing mica flecks
-      if ((col + row * 2) % 4 === 0) {
-        ctx.fillStyle = '#67e8f9';
-        ctx.fillRect(x + u * 6, y + u * 6, u, u);
+      // Flagstone cracks & glowing cyan specks
+      if (hash % 5 === 0) {
+        ctx.fillStyle = '#71ddee';
+        ctx.fillRect(x + u * 6, y + u * 6, u * 1.5, u * 1.5);
+      }
+      if (hash % 3 === 1) {
+        ctx.fillStyle = '#141b1b';
+        ctx.fillRect(x + u * 2, y + u * 12, u * 5, u * 0.8);
       }
     } else if (theme === 'SUN_TEMPLE') {
-      // Ancient sand ripples
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
-      ctx.fillRect(x + u * 2, y + u * 5, u * 6, u * 1.5);
-      ctx.fillRect(x + u * 8, y + u * 11, u * 6, u * 1.5);
+      // Ancient sandstone temple tiles
+      ctx.fillStyle = pal.FLOOR_LINE;
+      ctx.fillRect(x + u * 2, y + u * 13, u * 12, u * 0.8);
+      if (hash % 4 === 0) {
+        ctx.fillStyle = pal.FLOOR_ACCENT;
+        ctx.fillRect(x + u * 4, y + u * 4, u * 4, u * 2);
+      }
     } else if (theme === 'SHADOW_TOWER') {
-      // Royal runner center or gold filigree
+      // Royal crimson & gold carpet runner down the center
       if (col === 5) {
         ctx.fillStyle = this.PALETTES.SHADOW_TOWER.CARPET_MAIN;
-        ctx.fillRect(x + u * 1, y, u * 14, size);
+        ctx.fillRect(x + u * 1.5, y, u * 13, size);
         ctx.fillStyle = this.PALETTES.SHADOW_TOWER.CARPET_BORDER;
-        ctx.fillRect(x + u * 1, y, u * 1.5, size);
-        ctx.fillRect(x + u * 13.5, y, u * 1.5, size);
+        ctx.fillRect(x + u * 1.5, y, u * 1.4, size);
+        ctx.fillRect(x + u * 13.1, y, u * 1.4, size);
+        // Subtle diamond motif
+        ctx.fillStyle = '#8f3e56';
+        ctx.fillRect(x + u * 6.5, y + u * 6.5, u * 3, u * 3);
       }
     }
   }
 
-  static drawWall(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, theme: WorldTheme, isPerimeter: boolean = false) {
+  static drawGrass(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    size: number,
+    col: number,
+    row: number
+  ) {
+    const u = size / 16;
+    const isEven = (col + row) % 2 === 0;
+
+    // Vibrant emerald sanctuary tile (visually unmistakable safe zone against enemies!)
+    ctx.fillStyle = isEven ? '#74a334' : '#56864c';
+    ctx.fillRect(x, y, size, size);
+
+    // Soft leaf border
+    ctx.fillStyle = '#adbc3a';
+    ctx.fillRect(x, y, size, u * 1.1);
+    ctx.fillStyle = '#345a52';
+    ctx.fillRect(x, y + size - u * 1.1, size, u * 1.1);
+
+    // Crisp pixel grass tufts
+    ctx.fillStyle = '#adbc3a';
+    ctx.fillRect(x + u * 2.5, y + u * 4, u * 1.6, u * 3.5);
+    ctx.fillRect(x + u * 4.5, y + u * 3, u * 1.6, u * 4.5);
+    ctx.fillRect(x + u * 9.5, y + u * 9, u * 1.6, u * 3.5);
+    ctx.fillRect(x + u * 11.5, y + u * 8, u * 1.6, u * 4.5);
+
+    ctx.fillStyle = '#345a52';
+    ctx.fillRect(x + u * 2.5, y + u * 7.5, u * 3.6, u * 1);
+    ctx.fillRect(x + u * 9.5, y + u * 12.5, u * 3.6, u * 1);
+  }
+
+  static drawSand(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    size: number,
+    col: number,
+    row: number
+  ) {
+    const u = size / 16;
+    const isEven = (col + row) % 2 === 0;
+
+    // Warm golden desert sand (slows Lolo by 50%)
+    ctx.fillStyle = isEven ? '#f1c471' : '#eecf9b';
+    ctx.fillRect(x, y, size, size);
+
+    // Subtle sand dune wave lines & granular speckles
+    ctx.fillStyle = '#d78b4a';
+    ctx.fillRect(x + u * 2, y + u * 4, u * 5, u * 1.1);
+    ctx.fillRect(x + u * 8, y + u * 9.5, u * 5.5, u * 1.1);
+    ctx.fillRect(x + u * 3, y + u * 13, u * 4, u * 1);
+
+    ctx.fillStyle = '#ffe18d';
+    ctx.fillRect(x + u * 2, y + u * 3, u * 5, u * 0.9);
+    ctx.fillRect(x + u * 8, y + u * 8.5, u * 5.5, u * 0.9);
+
+    ctx.fillStyle = '#a3754e';
+    ctx.fillRect(x + u * 11, y + u * 3.5, u * 1.3, u * 1.3);
+    ctx.fillRect(x + u * 4, y + u * 9, u * 1.3, u * 1.3);
+  }
+
+  static drawWall(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    size: number,
+    theme: WorldTheme,
+    isPerimeter: boolean = false
+  ) {
     const pal = this.PALETTES[theme] || this.PALETTES.CASTLE;
     const u = size / 16;
 
-    // Wall 3D volumetric face
-    ctx.fillStyle = pal.WALL_MAIN;
+    // Crisp Ninja Adventure dark outline frame
+    ctx.fillStyle = this.PALETTES.OUTLINE;
     ctx.fillRect(x, y, size, size);
 
-    // Carved masonry stone blocks with highlights and deep shadows
+    // Masonry inner face
+    ctx.fillStyle = pal.WALL_MAIN;
+    ctx.fillRect(x + u * 1, y + u * 1, size - u * 2, size - u * 2);
+
+    // Bright top bevel (3D top-down RPG ledge)
     ctx.fillStyle = pal.WALL_TOP;
-    ctx.fillRect(x, y, size, u * 3); // top cap
+    ctx.fillRect(x + u * 1, y + u * 1, size - u * 2, u * 3.5);
+
+    // Lower front wall shadow band
     ctx.fillStyle = pal.WALL_SHADOW;
-    ctx.fillRect(x, y + u * 3, size, u * 1.5);
+    ctx.fillRect(x + u * 1, y + u * 9.5, size - u * 2, u * 5.5);
 
-    // Brick mortar lines
+    // Crisp dark masonry mortar lines
     ctx.fillStyle = pal.WALL_DEEP;
-    ctx.fillRect(x, y + u * 9, size, u * 1.5);
-    ctx.fillRect(x, y + size - u * 1.5, size, u * 1.5);
+    ctx.fillRect(x + u * 1, y + u * 4.5, size - u * 2, u * 1.1);
+    ctx.fillRect(x + u * 1, y + u * 9.5, size - u * 2, u * 1.1);
 
-    ctx.fillRect(x + u * 8, y + u * 4.5, u * 1.5, u * 4.5);
-    ctx.fillRect(x + u * 4, y + u * 10.5, u * 1.5, u * 4.5);
-    ctx.fillRect(x + u * 12, y + u * 10.5, u * 1.5, u * 4.5);
+    // Brick seams
+    ctx.fillRect(x + u * 7.5, y + u * 5.5, u * 1.1, u * 4);
+    ctx.fillRect(x + u * 4, y + u * 10.5, u * 1.1, u * 4.5);
+    ctx.fillRect(x + u * 11.5, y + u * 10.5, u * 1.1, u * 4.5);
 
-    // Wall top crenel / bevel highlight
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-    ctx.fillRect(x, y, size, u * 1.2);
-    ctx.fillRect(x + u * 1, y + u * 4.5, u * 6, u);
-    ctx.fillRect(x + u * 9.5, y + u * 4.5, u * 5.5, u);
-
-    // Soft drop shadow cast by wall onto floor below
+    // Subtle interior cast shadow
     if (!isPerimeter) {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-      ctx.fillRect(x, y + size - u * 2, size, u * 2);
+      ctx.fillStyle = 'rgba(20, 27, 27, 0.25)';
+      ctx.fillRect(x + u * 1, y + size - u * 2, size - u * 2, u * 1);
     }
   }
 
   static drawTree(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, theme: WorldTheme) {
-    const pal = this.PALETTES[theme] || this.PALETTES.GARDENS;
     const u = size / 16;
-
-    // Ground underneath
     this.drawFloor(ctx, x, y, size, 0, 0, theme);
+    this.drawShadow(ctx, x + size / 2, y + u * 13.5, u * 6.2, u * 2.5);
 
-    if (theme === 'CRYSTAL_CAVERN') {
-      // Luminous crystal spire cluster
-      this.drawShadow(ctx, x + size / 2, y + u * 13, u * 6, u * 3);
+    let key: SpriteKey = 'TREE_LUSH';
+    if (theme === 'CRYSTAL_CAVERN') key = 'CRYSTAL_PURPLE';
+    else if (theme === 'SUN_TEMPLE') key = 'CRYSTAL_RED';
+    else if (theme === 'SHADOW_TOWER') key = 'TORCH_SCROLL';
+    else if (theme === 'CASTLE') key = 'BUSH_GREEN';
 
-      ctx.fillStyle = this.PALETTES.CRYSTAL_CAVERN.CRYSTAL_SHADOW;
-      ctx.beginPath();
-      ctx.moveTo(x + u * 8, y + u * 2);
-      ctx.lineTo(x + u * 13, y + u * 13);
-      ctx.lineTo(x + u * 3, y + u * 13);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = this.PALETTES.CRYSTAL_CAVERN.CRYSTAL_MAIN;
-      ctx.beginPath();
-      ctx.moveTo(x + u * 8, y + u * 2);
-      ctx.lineTo(x + u * 10, y + u * 13);
-      ctx.lineTo(x + u * 4, y + u * 13);
-      ctx.closePath();
-      ctx.fill();
-
-      // Gleam
-      ctx.fillStyle = this.PALETTES.CRYSTAL_CAVERN.CRYSTAL_LIGHT;
-      ctx.beginPath();
-      ctx.moveTo(x + u * 8, y + u * 2);
-      ctx.lineTo(x + u * 7, y + u * 13);
-      ctx.lineTo(x + u * 5, y + u * 13);
-      ctx.closePath();
-      ctx.fill();
-    } else {
-      // Minish Cap style lush rounded leafy bush/tree
-      this.drawShadow(ctx, x + size / 2, y + u * 13.5, u * 6, u * 2.5);
-
-      // Deep shadow canopy
-      ctx.fillStyle = this.PALETTES.GARDENS.WALL_DEEP;
-      ctx.beginPath();
-      ctx.arc(x + size / 2, y + size / 2 + u * 0.5, u * 6.8, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Main vibrant green canopy
-      ctx.fillStyle = this.PALETTES.GARDENS.TREE_MAIN;
-      ctx.beginPath();
-      ctx.arc(x + size / 2, y + size / 2 - u * 0.5, u * 6.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Highlight leaf clumps (Zelda style)
-      ctx.fillStyle = this.PALETTES.GARDENS.TREE_LIGHT;
-      ctx.beginPath();
-      ctx.arc(x + u * 6, y + u * 6, u * 3.5, 0, Math.PI * 2);
-      ctx.arc(x + u * 10.5, y + u * 7.5, u * 2.8, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Specular sunlight specks
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(x + u * 5, y + u * 5, u * 1.5, u * 1.5);
-      ctx.fillRect(x + u * 10, y + u * 7, u * 1.2, u * 1.2);
+    if (this.drawSpriteCentered(ctx, key, x, y, size, { scale: 0.98, offsetY: -u * 0.5 })) {
+      return;
     }
+
+    // Fallback before image loads
+    ctx.fillStyle = '#56864c';
+    ctx.beginPath();
+    ctx.arc(x + size / 2, y + size / 2, u * 6, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   static drawRock(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, theme: WorldTheme) {
     const u = size / 16;
     this.drawFloor(ctx, x, y, size, 0, 0, theme);
-    this.drawShadow(ctx, x + size / 2, y + u * 13, u * 6, u * 2.5);
+    this.drawShadow(ctx, x + size / 2, y + u * 13.5, u * 6, u * 2.4);
 
-    // Weathered boulder
-    ctx.fillStyle = '#334155';
-    ctx.beginPath();
-    ctx.ellipse(x + size / 2, y + size / 2 + u * 0.5, u * 6, u * 5.5, 0, 0, Math.PI * 2);
-    ctx.fill();
+    let key: SpriteKey = 'BOULDER_STONE';
+    if (theme === 'CRYSTAL_CAVERN') key = 'BOULDER_DARK';
+    else if (theme === 'SUN_TEMPLE') key = 'BOULDER_CLAY';
+    else if (theme === 'SHADOW_TOWER') key = 'STATUE_TOAD';
 
-    ctx.fillStyle = '#64748b';
-    ctx.beginPath();
-    ctx.ellipse(x + size / 2 - u * 0.5, y + size / 2 - u * 0.8, u * 5.2, u * 4.6, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Top sunlight highlight
-    ctx.fillStyle = '#94a3b8';
-    ctx.beginPath();
-    ctx.arc(x + u * 6, y + u * 5.5, u * 2.8, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Crack line
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = u * 0.8;
-    ctx.beginPath();
-    ctx.moveTo(x + u * 8, y + u * 4);
-    ctx.lineTo(x + u * 9, y + u * 8);
-    ctx.lineTo(x + u * 11, y + u * 10);
-    ctx.stroke();
-  }
-
-  static drawWater(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, time: number, theme: WorldTheme) {
-    const pal = this.PALETTES[theme] || this.PALETTES.CASTLE;
-    const u = size / 16;
-
-    if (theme === 'SUN_TEMPLE') {
-      // Glowing Molten Lava Canal with bubbles
-      ctx.fillStyle = this.PALETTES.SUN_TEMPLE.LAVA_DEEP;
-      ctx.fillRect(x, y, size, size);
-
-      ctx.fillStyle = this.PALETTES.SUN_TEMPLE.LAVA_MAIN;
-      const wave = Math.sin(time * 3 + x * 0.1) * (u * 2);
-      ctx.fillRect(x, y + u * 2 + wave, size, u * 8);
-
-      ctx.fillStyle = this.PALETTES.SUN_TEMPLE.LAVA_LIGHT;
-      ctx.fillRect(x + u * 2, y + u * 5 + wave * 0.5, u * 5, u * 2);
-      ctx.fillRect(x + u * 9, y + u * 9 - wave * 0.5, u * 4, u * 1.5);
+    if (this.drawSpriteCentered(ctx, key, x, y, size, { scale: 0.92 })) {
       return;
     }
 
-    // Minish Cap crystalline water with wave ripples
+    ctx.fillStyle = '#8e7c73';
+    ctx.fillRect(x + u * 2, y + u * 2, u * 12, u * 12);
+  }
+
+  static drawWater(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    size: number,
+    time: number,
+    theme: WorldTheme,
+    isLava: boolean = false
+  ) {
+    const pal = this.PALETTES[theme] || this.PALETTES.CASTLE;
+    const u = size / 16;
+
+    if (isLava || theme === 'SUN_TEMPLE') {
+      // Molten Lava Canal using Palette row 2 & 0
+      ctx.fillStyle = this.PALETTES.SUN_TEMPLE.LAVA_DEEP;
+      ctx.fillRect(x, y, size, size);
+
+      const wave = Math.sin(time * 3.5 + x * 0.08) * (u * 1.8);
+      ctx.fillStyle = this.PALETTES.SUN_TEMPLE.LAVA_MAIN;
+      ctx.fillRect(x, y + u * 2.5 + wave * 0.5, size, u * 10);
+
+      ctx.fillStyle = this.PALETTES.SUN_TEMPLE.LAVA_LIGHT;
+      ctx.fillRect(x + u * 2, y + u * 5 + wave * 0.4, u * 5, u * 1.8);
+      ctx.fillRect(x + u * 9, y + u * 10 - wave * 0.4, u * 4, u * 1.6);
+
+      // Dark volcanic rim
+      ctx.fillStyle = this.PALETTES.OUTLINE;
+      ctx.fillRect(x, y, size, u * 1);
+      ctx.fillRect(x, y + size - u * 1, size, u * 1);
+      return;
+    }
+
+    // Crisp Ninja Adventure cerulean water (matching Example_5 lake!)
     ctx.fillStyle = pal.WATER_DEEP;
     ctx.fillRect(x, y, size, size);
 
     ctx.fillStyle = pal.WATER;
-    ctx.fillRect(x, y + u * 2, size, u * 12);
+    ctx.fillRect(x, y + u * 1.5, size, size - u * 3);
 
-    // Sunlight caustics
-    const waveOffset = Math.sin(time * 3 + (x + y) * 0.05) * (u * 2);
+    // Animated wave glints
+    const waveShift = Math.floor((time * 4 + (x + y) * 0.05) % 16);
     ctx.fillStyle = pal.WATER_LIGHT;
-    ctx.fillRect(x + (u * 3 + waveOffset) % size, y + u * 4, u * 5, u * 1.2);
-    ctx.fillRect(x + (u * 8 - waveOffset) % size, y + u * 9, u * 6, u * 1.2);
+    ctx.fillRect(x + ((waveShift * u) % (size - u * 5)), y + u * 5, u * 5, u * 1.4);
+    ctx.fillRect(x + (((waveShift + 8) * u) % (size - u * 5)), y + u * 10.5, u * 4, u * 1.4);
 
-    // Shore foam lines
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
-    ctx.fillRect(x, y, size, u * 1.2);
-    ctx.fillRect(x, y + size - u * 1.2, size, u * 1.2);
+    // Top & bottom shoreline foam
+    ctx.fillStyle = pal.WATER_FOAM;
+    ctx.fillRect(x, y + u * 1, size, u * 1.2);
+    ctx.fillStyle = this.PALETTES.OUTLINE;
+    ctx.fillRect(x, y, size, u * 0.9);
+    ctx.fillRect(x, y + size - u * 0.9, size, u * 0.9);
   }
 
   static drawBridge(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, isVertical: boolean, theme: WorldTheme) {
@@ -379,36 +450,32 @@ export class GBASpriteRenderer {
     this.drawWater(ctx, x, y, size, 0, theme);
 
     if (isVertical) {
-      // Heavy timber vertical bridge
-      ctx.fillStyle = '#451a03';
-      ctx.fillRect(x + u * 2, y, u * 12, size);
+      ctx.fillStyle = this.PALETTES.OUTLINE;
+      ctx.fillRect(x + u * 1.5, y, u * 13, size);
 
-      ctx.fillStyle = '#92400e';
+      ctx.fillStyle = '#9c6546';
       ctx.fillRect(x + u * 2.5, y, u * 11, size);
 
-      // Horizontal wood planks
       for (let i = 0; i < 16; i += 4) {
-        ctx.fillStyle = '#b45309';
-        ctx.fillRect(x + u * 3, y + u * i + u * 0.5, u * 10, u * 2.5);
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(x + u * 3.5, y + u * i + u * 1.5, u * 0.8, u * 0.8); // iron rivet
-        ctx.fillRect(x + u * 11.7, y + u * i + u * 1.5, u * 0.8, u * 0.8);
+        ctx.fillStyle = '#d3865f';
+        ctx.fillRect(x + u * 3, y + u * i + u * 0.5, u * 10, u * 2.6);
+        ctx.fillStyle = '#ffe18d';
+        ctx.fillRect(x + u * 3.6, y + u * i + u * 1.3, u * 0.9, u * 0.9);
+        ctx.fillRect(x + u * 11.5, y + u * i + u * 1.3, u * 0.9, u * 0.9);
       }
     } else {
-      // Horizontal wood bridge
-      ctx.fillStyle = '#451a03';
-      ctx.fillRect(x, y + u * 2, size, u * 12);
+      ctx.fillStyle = this.PALETTES.OUTLINE;
+      ctx.fillRect(x, y + u * 1.5, size, u * 13);
 
-      ctx.fillStyle = '#92400e';
+      ctx.fillStyle = '#9c6546';
       ctx.fillRect(x, y + u * 2.5, size, u * 11);
 
-      // Vertical wood planks
       for (let i = 0; i < 16; i += 4) {
-        ctx.fillStyle = '#b45309';
-        ctx.fillRect(x + u * i + u * 0.5, y + u * 3, u * 2.5, u * 10);
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(x + u * i + u * 1.5, y + u * 3.5, u * 0.8, u * 0.8);
-        ctx.fillRect(x + u * i + u * 1.5, y + u * 11.7, u * 0.8, u * 0.8);
+        ctx.fillStyle = '#d3865f';
+        ctx.fillRect(x + u * i + u * 0.5, y + u * 3, u * 2.6, u * 10);
+        ctx.fillStyle = '#ffe18d';
+        ctx.fillRect(x + u * i + u * 1.3, y + u * 3.6, u * 0.9, u * 0.9);
+        ctx.fillRect(x + u * i + u * 1.3, y + u * 11.5, u * 0.9, u * 0.9);
       }
     }
   }
@@ -417,14 +484,13 @@ export class GBASpriteRenderer {
     const u = size / 16;
     this.drawFloor(ctx, x, y, size, 0, 0, theme);
 
-    // Carved stone pressure plate
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(x + u * 2, y + u * 2, u * 12, u * 12);
+    // Crisp stone plate with dark outline
+    ctx.fillStyle = this.PALETTES.OUTLINE;
+    ctx.fillRect(x + u * 1.5, y + u * 1.5, u * 13, u * 13);
 
-    ctx.fillStyle = '#1e293b';
+    ctx.fillStyle = '#4a5270';
     ctx.fillRect(x + u * 2.5, y + u * 2.5, u * 11, u * 11);
 
-    // Glowing golden runic arrow
     ctx.save();
     ctx.translate(x + size / 2, y + size / 2);
     if (dir === 'UP') ctx.rotate(0);
@@ -432,7 +498,7 @@ export class GBASpriteRenderer {
     else if (dir === 'DOWN') ctx.rotate(Math.PI);
     else if (dir === 'LEFT') ctx.rotate(-Math.PI / 2);
 
-    ctx.fillStyle = '#f59e0b';
+    ctx.fillStyle = '#f1c471';
     ctx.beginPath();
     ctx.moveTo(0, -u * 4.5);
     ctx.lineTo(u * 4, u * 1);
@@ -444,7 +510,7 @@ export class GBASpriteRenderer {
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = '#fef08a';
+    ctx.fillStyle = '#ffe18d';
     ctx.beginPath();
     ctx.moveTo(0, -u * 3);
     ctx.lineTo(u * 2, u * 0.5);
@@ -463,56 +529,29 @@ export class GBASpriteRenderer {
     const u = size / 16;
     const pal = this.PALETTES[theme] || this.PALETTES.CASTLE;
 
-    // Stone Archway
     ctx.fillStyle = pal.WALL_DEEP;
     ctx.fillRect(x, y, size, size);
 
     if (!isOpen) {
-      // Closed double iron-bound oak doors
-      ctx.fillStyle = '#78350f';
-      ctx.fillRect(x + u * 2, y + u * 2, u * 12, u * 14);
-
-      // Iron strapping
-      ctx.fillStyle = '#334155';
-      ctx.fillRect(x + u * 2, y + u * 4, u * 12, u * 1.8);
-      ctx.fillRect(x + u * 2, y + u * 11, u * 12, u * 1.8);
-
-      // Door seam
-      ctx.fillStyle = '#1e1b4b';
-      ctx.fillRect(x + u * 7.5, y + u * 2, u, u * 14);
-
-      // Ornate brass padlock
-      ctx.fillStyle = '#f59e0b';
-      ctx.beginPath();
-      ctx.arc(x + u * 8, y + u * 8, u * 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(x + u * 7.5, y + u * 8, u, u * 1.5);
+      // Locked Golden Keyhole Block sprite!
+      if (this.drawSpriteCentered(ctx, 'LOCK_BLOCK', x, y, size, { scale: 0.96 })) {
+        return;
+      }
+      ctx.fillStyle = '#f1c471';
+      ctx.fillRect(x + u * 2, y + u * 2, u * 12, u * 12);
     } else {
-      // Grand illuminated staircase passage!
-      ctx.fillStyle = '#020617';
-      ctx.fillRect(x + u * 2, y + u * 2, u * 12, u * 14);
+      // Open passage doorway with warm radiant glow
+      this.drawSpriteCentered(ctx, 'DOOR_CAVE', x, y, size, { scale: 0.98 });
 
-      // Ascending illuminated stone steps
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(x + u * 3, y + u * 12, u * 10, u * 2.5);
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(x + u * 4, y + u * 9, u * 8, u * 2.2);
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(x + u * 5, y + u * 6, u * 6, u * 2);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(x + u * 6, y + u * 3.5, u * 4, u * 1.8);
-
-      // Divine upward light glow
       const grad = ctx.createLinearGradient(x, y + size, x, y);
-      grad.addColorStop(0, 'rgba(254, 240, 138, 0)');
-      grad.addColorStop(1, 'rgba(254, 240, 138, 0.6)');
+      grad.addColorStop(0, 'rgba(255, 225, 141, 0.05)');
+      grad.addColorStop(1, 'rgba(255, 225, 141, 0.55)');
       ctx.fillStyle = grad;
-      ctx.fillRect(x + u * 2, y + u * 2, u * 12, u * 14);
+      ctx.fillRect(x + u * 2, y + u * 2, u * 12, u * 13);
     }
   }
 
-  // --- ENTITIES & OBJECTS ---
+  // --- COLLECTIBLES & PUZZLE OBJECTS ---
 
   static drawHeartFramer(ctx: CanvasRenderingContext2D, heart: HeartFramer, size: number, time: number) {
     if (heart.collected) return;
@@ -522,90 +561,52 @@ export class GBASpriteRenderer {
 
     this.drawShadow(ctx, x + size / 2, y + u * 13.5, u * 5, u * 2);
 
-    // Ornate Golden Reliquary Pedestal
-    ctx.fillStyle = '#b45309';
-    ctx.fillRect(x + u * 2, y + u * 2, u * 12, u * 12);
+    const floatY = Math.sin(time * 5 + heart.x + heart.y) * (u * 1.1);
 
-    ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(x + u * 2.8, y + u * 2.8, u * 10.4, u * 10.4);
+    // Subtle golden glow if heart grants magic shots
+    if (heart.shotsGranted > 0) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(113, 221, 238, 0.35)';
+      ctx.beginPath();
+      ctx.arc(x + size / 2, y + size / 2 + floatY, u * 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
-    ctx.fillStyle = '#78350f';
-    ctx.fillRect(x + u * 4, y + u * 4, u * 8, u * 8);
+    if (this.drawSpriteCentered(ctx, 'HEART_FULL', x, y, size, { scale: 0.86, offsetY: floatY })) {
+      // Small magic indicator badge when heart grants shots
+      if (heart.shotsGranted > 0) {
+        this.drawSpriteCentered(ctx, 'SHURIKEN', x + u * 5, y + u * 4.5, size, {
+          scale: 0.38,
+          rotation: time * 4
+        });
+      }
+      return;
+    }
 
-    // Volumetric pulsing ruby heart inside
-    const pulse = 1 + Math.sin(time * 6) * 0.12;
-    ctx.save();
-    ctx.translate(x + size / 2, y + size / 2);
-    ctx.scale(pulse, pulse);
-
-    // Ruby Heart Facets
-    ctx.fillStyle = '#dc2626';
+    // Fallback
+    ctx.fillStyle = '#e0394c';
     ctx.beginPath();
-    ctx.arc(-u * 2, -u * 1, u * 2.4, Math.PI, 0);
-    ctx.arc(u * 2, -u * 1, u * 2.4, Math.PI, 0);
-    ctx.lineTo(0, u * 3.8);
-    ctx.closePath();
+    ctx.arc(x + size / 2, y + size / 2 + floatY, u * 4.5, 0, Math.PI * 2);
     ctx.fill();
-
-    // Heart specular highlight
-    ctx.fillStyle = '#f87171';
-    ctx.beginPath();
-    ctx.arc(-u * 2, -u * 1.5, u * 1.5, Math.PI, 0);
-    ctx.fill();
-
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(-u * 2.5, -u * 2, u * 1.2, u * 1.2);
-
-    ctx.restore();
   }
 
   static drawEmeraldFramer(ctx: CanvasRenderingContext2D, block: EmeraldFramer, size: number) {
-    const x = block.x * size;
-    const y = block.y * size;
+    const x = block.renderX * size;
+    const y = block.renderY * size;
     const u = size / 16;
 
-    this.drawShadow(ctx, x + size / 2, y + u * 14, u * 6.5, u * 2.8);
+    this.drawShadow(ctx, x + size / 2, y + u * 14, u * 6.4, u * 2.6);
 
-    // Heavy Stone Pedestal Block with molding
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(x + u * 1, y + u * 1, u * 14, u * 14);
+    // Pushable Ninja Adventure Crate with inlaid Jewel emblem!
+    if (this.drawSpriteCentered(ctx, 'CRATE_BLOCK', x, y, size, { scale: 0.94 })) {
+      this.drawSpriteCentered(ctx, 'JEWEL_BLUE', x, y, size, { scale: 0.44, offsetY: -u * 0.4 });
+      return;
+    }
 
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(x + u * 1.5, y + u * 1.5, u * 13, u * 13);
-
-    // Corner brass braces
-    ctx.fillStyle = '#d97706';
-    ctx.fillRect(x + u * 1.5, y + u * 1.5, u * 3, u * 3);
-    ctx.fillRect(x + u * 11.5, y + u * 1.5, u * 3, u * 3);
-    ctx.fillRect(x + u * 1.5, y + u * 11.5, u * 3, u * 3);
-    ctx.fillRect(x + u * 11.5, y + u * 11.5, u * 3, u * 3);
-
-    // Recessed dark velvet bed
-    ctx.fillStyle = '#064e3b';
-    ctx.fillRect(x + u * 4, y + u * 4, u * 8, u * 8);
-
-    // Multifaceted glowing emerald crystal
-    ctx.fillStyle = '#059669';
-    ctx.beginPath();
-    ctx.moveTo(x + u * 8, y + u * 4.5);
-    ctx.lineTo(x + u * 11.5, y + u * 8);
-    ctx.lineTo(x + u * 8, y + u * 11.5);
-    ctx.lineTo(x + u * 4.5, y + u * 8);
-    ctx.closePath();
-    ctx.fill();
-
-    // Top emerald facet
-    ctx.fillStyle = '#34d399';
-    ctx.beginPath();
-    ctx.moveTo(x + u * 8, y + u * 4.5);
-    ctx.lineTo(x + u * 10, y + u * 8);
-    ctx.lineTo(x + u * 6, y + u * 8);
-    ctx.closePath();
-    ctx.fill();
-
-    // Specular star glint
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(x + u * 6.5, y + u * 6, u * 1.5, u * 1.5);
+    // Fallback
+    ctx.fillStyle = '#d3865f';
+    ctx.fillRect(x + u * 2, y + u * 2, u * 12, u * 12);
   }
 
   static drawChest(ctx: CanvasRenderingContext2D, chest: JewelChest, size: number, time: number) {
@@ -613,455 +614,262 @@ export class GBASpriteRenderer {
     const y = chest.y * size;
     const u = size / 16;
 
-    this.drawShadow(ctx, x + size / 2, y + u * 13.5, u * 6, u * 2.5);
+    this.drawShadow(ctx, x + size / 2, y + u * 13.8, u * 6.2, u * 2.4);
 
     if (!chest.isOpen) {
-      // Closed Ornate GBA Treasure Chest
-      ctx.fillStyle = '#451a03';
-      ctx.fillRect(x + u * 2, y + u * 3.5, u * 12, u * 10.5);
-
-      ctx.fillStyle = '#78350f';
-      ctx.fillRect(x + u * 2.5, y + u * 4, u * 11, u * 9.5);
-
-      // Gold Filigree & Metal Banding
-      ctx.fillStyle = '#d97706';
-      ctx.fillRect(x + u * 2, y + u * 3.5, u * 12, u * 2);
-      ctx.fillRect(x + u * 2, y + u * 11.5, u * 12, u * 2);
-      ctx.fillRect(x + u * 2, y + u * 7, u * 12, u * 1.8);
-      ctx.fillRect(x + u * 4, y + u * 3.5, u * 2, u * 10.5);
-      ctx.fillRect(x + u * 10, y + u * 3.5, u * 2, u * 10.5);
-
-      // Brass Lock Plate
-      ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(x + u * 7, y + u * 7.5, u * 2, u * 3);
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(x + u * 7.5, y + u * 8.5, u, u * 1.5);
+      if (this.drawSpriteCentered(ctx, 'CHEST_CLOSED', x, y, size, { scale: 0.92 })) return;
     } else if (!chest.isCollected) {
-      // Open Chest with Golden Light Shaft & Floating Sky Jewel!
-      ctx.fillStyle = '#451a03';
-      ctx.fillRect(x + u * 2, y + u * 6.5, u * 12, u * 7.5);
-
-      // Open lid angled back
-      ctx.fillStyle = '#b45309';
-      ctx.fillRect(x + u * 1.5, y + u * 1, u * 13, u * 4.5);
-      ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(x + u * 1.5, y + u * 1, u * 13, u * 1.5);
-
-      // Chest velvet interior
-      ctx.fillStyle = '#1c1917';
-      ctx.fillRect(x + u * 3, y + u * 6.5, u * 10, u * 4);
-
-      // Floating Sky Jewel
-      const floatY = Math.sin(time * 5) * (u * 2);
+      // Radiant golden aura behind open chest
       ctx.save();
-      ctx.translate(x + size / 2, y + u * 7 + floatY);
-
-      // Diamond Jewel
-      ctx.fillStyle = '#38bdf8';
+      ctx.fillStyle = 'rgba(255, 225, 141, 0.32)';
       ctx.beginPath();
-      ctx.moveTo(0, -u * 4);
-      ctx.lineTo(u * 3.5, 0);
-      ctx.lineTo(0, u * 4);
-      ctx.lineTo(-u * 3.5, 0);
-      ctx.closePath();
+      ctx.arc(x + size / 2, y + size / 2, u * 7.2 + Math.sin(time * 6) * u, 0, Math.PI * 2);
       ctx.fill();
-
-      // Top facet
-      ctx.fillStyle = '#bae6fd';
-      ctx.beginPath();
-      ctx.moveTo(0, -u * 4);
-      ctx.lineTo(u * 2, 0);
-      ctx.lineTo(-u * 2, 0);
-      ctx.closePath();
-      ctx.fill();
-
-      // Gleam sparkle
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(-u * 1, -u * 2, u * 1.8, u * 1.8);
-
       ctx.restore();
+
+      this.drawSpriteCentered(ctx, 'CHEST_OPEN', x, y, size, { scale: 0.92 });
+
+      // Floating Magical Blue Jewel hovering over open chest!
+      const floatY = -u * 4.5 + Math.sin(time * 5.5) * (u * 1.6);
+      this.drawSpriteCentered(ctx, 'JEWEL_BLUE', x, y, size, { scale: 0.65, offsetY: floatY });
+      return;
     } else {
-      // Empty collected chest
-      ctx.fillStyle = '#451a03';
-      ctx.fillRect(x + u * 2, y + u * 6.5, u * 12, u * 7.5);
-      ctx.fillStyle = '#b45309';
-      ctx.fillRect(x + u * 1.5, y + u * 1, u * 13, u * 4.5);
-      ctx.fillStyle = '#1c1917';
-      ctx.fillRect(x + u * 3, y + u * 6.5, u * 10, u * 4);
+      if (this.drawSpriteCentered(ctx, 'CHEST_OPEN', x, y, size, { scale: 0.92, alpha: 0.72 })) return;
     }
+
+    ctx.fillStyle = '#e0394c';
+    ctx.fillRect(x + u * 2, y + u * 3, u * 12, u * 10);
   }
 
-  // --- LOLO HERO SPRITE (GBA EDITION) ---
+  // --- PLAYER HERO SPRITE ---
 
-  static drawLolo(ctx: CanvasRenderingContext2D, player: PlayerState, size: number, time: number) {
-    const x = player.x * size;
-    const y = player.y * size;
+  static drawLolo(
+    ctx: CanvasRenderingContext2D,
+    player: PlayerState,
+    size: number,
+    time: number,
+    heroSkin: HeroSkin = 'BLUE_HERO'
+  ) {
+    const x = player.renderX * size;
+    const y = player.renderY * size;
     const u = size / 16;
-    const pal = this.PALETTES.LOLO;
 
-    // Contact drop shadow on ground
-    this.drawShadow(ctx, x + size / 2, y + u * 14.5, u * 6, u * 2.6);
+    this.drawShadow(ctx, x + size / 2, y + u * 14.2, u * 5.8, u * 2.4);
+
+    const heroKey = spriteAtlas.getHeroSpriteKey(heroSkin);
 
     if (player.isDead) {
-      // Defeated / dizzy Lolo
-      ctx.fillStyle = pal.BODY_DEEP;
-      ctx.beginPath();
-      ctx.ellipse(x + size / 2, y + size / 2 + u * 2, u * 6, u * 4, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Anime spiral eyes
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = u * 1.2;
-      ctx.beginPath();
-      ctx.arc(x + u * 5.5, y + u * 8, u * 1.5, 0, Math.PI * 1.8);
-      ctx.arc(x + u * 10.5, y + u * 8, u * 1.5, 0, Math.PI * 1.8);
-      ctx.stroke();
+      this.drawSpriteCentered(ctx, heroKey, x, y, size, {
+        scale: 0.9,
+        rotation: Math.PI,
+        alpha: 0.75
+      });
       return;
     }
 
-    // Walking animation cycle
-    const isMoving = player.isMoving;
-    const stepBob = isMoving ? Math.sin(time * 16) : 0;
-    const idleBreathe = !isMoving ? Math.sin(time * 4) * (u * 0.4) : 0;
+    // Lively bobbing / breathing + victory hop!
+    const bob = player.isVictory
+      ? -Math.abs(Math.sin(time * 10)) * (u * 4)
+      : Math.sin(time * (player.isMoving ? 14 : 4.5)) * (u * 0.9);
 
-    const leftFootY = y + u * 13 + (stepBob > 0 ? -u * 1.8 : 0);
-    const rightFootY = y + u * 13 + (stepBob < 0 ? -u * 1.8 : 0);
+    const flipX = player.dir === 'LEFT';
+    const scale = heroSkin === 'BLUE_SLIME' ? 0.9 : 0.96;
 
-    // Leather adventurer boots with buckles
-    ctx.fillStyle = pal.BOOT_DARK;
-    ctx.fillRect(x + u * 3, leftFootY + u * 1.5, u * 4, u * 1.5);
-    ctx.fillRect(x + u * 9, rightFootY + u * 1.5, u * 4, u * 1.5);
+    if (this.drawSpriteCentered(ctx, heroKey, x, y, size, { scale, offsetY: bob - u * 0.5, flipX })) {
+      // Subtle directional facing indicator pip on the ground so player always knows aim direction
+      let indX = x + size / 2;
+      let indY = y + size / 2;
+      if (player.dir === 'UP') indY -= u * 7.5;
+      else if (player.dir === 'DOWN') indY += u * 7.5;
+      else if (player.dir === 'LEFT') indX -= u * 7.5;
+      else if (player.dir === 'RIGHT') indX += u * 7.5;
 
-    ctx.fillStyle = pal.BOOT_MAIN;
-    ctx.fillRect(x + u * 3, leftFootY, u * 3.8, u * 2.2);
-    ctx.fillRect(x + u * 9.2, rightFootY, u * 3.8, u * 2.2);
-
-    ctx.fillStyle = pal.BUCKLE;
-    ctx.fillRect(x + u * 4.2, leftFootY + u * 0.5, u * 1.5, u);
-    ctx.fillRect(x + u * 10.4, rightFootY + u * 0.5, u * 1.5, u);
-
-    // Spherical 3D shaded body
-    const bodyY = y + size / 2 - u * 0.5 + idleBreathe;
-
-    // Body shadow
-    ctx.fillStyle = pal.BODY_DEEP;
-    ctx.beginPath();
-    ctx.arc(x + size / 2, bodyY, u * 6.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Body midtone
-    ctx.fillStyle = pal.BODY_MAIN;
-    ctx.beginPath();
-    ctx.arc(x + size / 2 - u * 0.5, bodyY - u * 0.5, u * 6.1, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Body soft light
-    ctx.fillStyle = pal.BODY_LIGHT;
-    ctx.beginPath();
-    ctx.arc(x + size / 2 - u * 1.5, bodyY - u * 1.5, u * 4.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Specular highlight gleam (Zelda Minish Cap character shine)
-    ctx.fillStyle = pal.HIGHLIGHT;
-    ctx.beginPath();
-    ctx.arc(x + size / 2 - u * 2.5, bodyY - u * 2.8, u * 2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Rosy anime cheeks
-    ctx.fillStyle = pal.CHEEK;
-    ctx.beginPath();
-    ctx.ellipse(x + u * 3.5, bodyY + u * 2.5, u * 1.5, u * 0.8, 0, 0, Math.PI * 2);
-    ctx.ellipse(x + u * 12.5, bodyY + u * 2.5, u * 1.5, u * 0.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Expressive Eyes with dynamic blink cycle
-    const isBlinking = Math.floor(time * 3) % 11 === 0;
-
-    let eyeShiftX = 0;
-    let eyeShiftY = 0;
-    if (player.dir === 'LEFT') eyeShiftX = -u * 2;
-    else if (player.dir === 'RIGHT') eyeShiftX = u * 2;
-    else if (player.dir === 'DOWN') eyeShiftY = u * 1;
-    else if (player.dir === 'UP') eyeShiftY = -u * 2;
-
-    if (player.dir !== 'UP') {
-      if (isBlinking) {
-        // Cute happy closed eye lines
-        ctx.strokeStyle = pal.OUTLINE;
-        ctx.lineWidth = u * 1.2;
-        ctx.beginPath();
-        ctx.arc(x + u * 5.5 + eyeShiftX, bodyY + eyeShiftY, u * 1.8, 0, Math.PI);
-        ctx.arc(x + u * 10.5 + eyeShiftX, bodyY + eyeShiftY, u * 1.8, 0, Math.PI);
-        ctx.stroke();
-      } else {
-        // Large expressive eyes with iris and catchlight
-        ctx.fillStyle = pal.EYE_WHITE;
-        ctx.fillRect(x + u * 4 + eyeShiftX, bodyY - u * 2 + eyeShiftY, u * 3.4, u * 4.8);
-        ctx.fillRect(x + u * 8.6 + eyeShiftX, bodyY - u * 2 + eyeShiftY, u * 3.4, u * 4.8);
-
-        // Sapphire Iris
-        ctx.fillStyle = pal.EYE_IRIS;
-        const pupilShiftX = player.dir === 'LEFT' ? -u * 0.8 : player.dir === 'RIGHT' ? u * 0.8 : 0;
-        ctx.fillRect(x + u * 4.8 + eyeShiftX + pupilShiftX, bodyY - u * 1 + eyeShiftY, u * 2.2, u * 3.4);
-        ctx.fillRect(x + u * 9.4 + eyeShiftX + pupilShiftX, bodyY - u * 1 + eyeShiftY, u * 2.2, u * 3.4);
-
-        // Pupil
-        ctx.fillStyle = pal.EYE_PUPIL;
-        ctx.fillRect(x + u * 5.2 + eyeShiftX + pupilShiftX, bodyY + eyeShiftY, u * 1.4, u * 2.2);
-        ctx.fillRect(x + u * 9.8 + eyeShiftX + pupilShiftX, bodyY + eyeShiftY, u * 1.4, u * 2.2);
-
-        // Double white catchlights
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x + u * 4.8 + eyeShiftX + pupilShiftX, bodyY - u * 1.2 + eyeShiftY, u * 1.2, u * 1.2);
-        ctx.fillRect(x + u * 9.4 + eyeShiftX + pupilShiftX, bodyY - u * 1.2 + eyeShiftY, u * 1.2, u * 1.2);
-        ctx.fillRect(x + u * 6 + eyeShiftX + pupilShiftX, bodyY + u * 1 + eyeShiftY, u * 0.6, u * 0.6);
-        ctx.fillRect(x + u * 10.6 + eyeShiftX + pupilShiftX, bodyY + u * 1 + eyeShiftY, u * 0.6, u * 0.6);
-      }
-    } else {
-      // Facing up: back of head with cute antenna tuft
-      ctx.fillStyle = pal.BODY_LIGHT;
+      ctx.save();
+      ctx.fillStyle = '#ffe18d';
+      ctx.strokeStyle = this.PALETTES.OUTLINE;
+      ctx.lineWidth = u * 0.8;
       ctx.beginPath();
-      ctx.arc(x + size / 2, bodyY - u * 5.5, u * 1.8, 0, Math.PI * 2);
+      ctx.arc(indX, indY, u * 1.4, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      return;
     }
 
-    // Victory celebration arms up
-    if (player.isVictory) {
-      ctx.fillStyle = pal.BODY_LIGHT;
-      ctx.beginPath();
-      ctx.arc(x + u * 1.5, bodyY - u * 3, u * 2.2, 0, Math.PI * 2);
-      ctx.arc(x + u * 14.5, bodyY - u * 3, u * 2.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    // Fallback
+    ctx.fillStyle = '#71ddee';
+    ctx.beginPath();
+    ctx.arc(x + size / 2, y + size / 2, u * 6, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  // --- ENEMIES (GBA EDITION) ---
+  // --- ENEMIES (EXTRACTED FROM NINJA ADVENTURE SPRITES) ---
 
   static drawEnemy(ctx: CanvasRenderingContext2D, enemy: Enemy, size: number, time: number) {
-    if (enemy.isFlownAway) return;
-    const x = enemy.x * size;
-    const y = enemy.y * size;
+    if (enemy.isFlownAway || enemy.vanished) return;
+    const x = enemy.renderX * size;
+    const y = enemy.renderY * size;
     const u = size / 16;
 
-    this.drawShadow(ctx, x + size / 2, y + u * 14, u * 5.5, u * 2.4);
-
-    // EGG FORM (when shot by magic)
+    // EGG FORM (Magic Sealed Enemy / Boat Raft in Water)
     if (enemy.isEgg) {
-      const wobble = enemy.eggWobble ? Math.sin(time * 25) * (u * 2) : 0;
-      const eggX = x + wobble;
+      const wobble = enemy.eggWobble ? Math.sin(time * 26) * (u * 1.8) : 0;
 
       if (enemy.isInWater) {
-        // Floating Egg Raft with water wake ripples
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-        ctx.beginPath();
-        ctx.ellipse(eggX + size / 2, y + u * 13, u * 7.5, u * 3.5, 0, 0, Math.PI * 2);
-        ctx.fill();
+        // Floating Wooden Boat Raft from preview-part-1!
+        const bob = Math.sin(time * 4) * (u * 0.8);
+        // Blink warning during final 3 seconds before sinking!
+        const blinkAlpha = enemy.eggWobble ? (Math.sin(time * 22) > 0 ? 1 : 0.45) : 1;
+        if (this.drawSpriteCentered(ctx, 'RAFT_BOAT', x, y, size, { scale: 1.05, offsetY: bob, alpha: blinkAlpha })) {
+          return;
+        }
       }
 
-      // 3D Egg shape with highlights
-      ctx.fillStyle = '#b45309';
-      ctx.beginPath();
-      ctx.ellipse(eggX + size / 2, y + size / 2, u * 5.8, u * 7.2, 0, 0, Math.PI * 2);
-      ctx.fill();
+      this.drawShadow(ctx, x + size / 2 + wobble, y + u * 14, u * 5.2, u * 2.2);
 
-      ctx.fillStyle = '#fef08a';
-      ctx.beginPath();
-      ctx.ellipse(eggX + size / 2 - u * 0.8, y + size / 2 - u * 0.8, u * 5, u * 6.4, 0, 0, Math.PI * 2);
-      ctx.fill();
+      // Cute Glowing Spirit Capsule / Egg from preview-part-1
+      if (this.drawSpriteCentered(ctx, 'EGG_SPIRIT', x, y, size, { scale: 0.9, offsetX: wobble })) {
+        return;
+      }
 
-      // Egg specular sheen
-      ctx.fillStyle = '#ffffff';
+      // Fallback egg
+      ctx.fillStyle = '#fce2ca';
       ctx.beginPath();
-      ctx.ellipse(eggX + size / 2 - u * 2, y + size / 2 - u * 2.5, u * 2, u * 3, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + size / 2 + wobble, y + size / 2, u * 5, u * 6.5, 0, 0, Math.PI * 2);
       ctx.fill();
-
-      // Speckles / crack fissures
-      ctx.fillStyle = '#d97706';
-      ctx.fillRect(eggX + u * 6, y + u * 7, u * 1.2, u * 1.2);
-      ctx.fillRect(eggX + u * 9.5, y + u * 10, u * 1.2, u * 1.2);
       return;
     }
+
+    this.drawShadow(ctx, x + size / 2, y + u * 14, u * 5.6, u * 2.3);
+
+    const idleBob = Math.sin(time * 4 + enemy.startX + enemy.startY) * (u * 0.7);
+    const flipX = enemy.dir === 'LEFT';
 
     switch (enemy.type) {
       case 'SNAKEY': {
-        // Coiled emerald serpent with shaded scales and flicking tongue
-        ctx.fillStyle = '#065f46';
-        ctx.beginPath();
-        ctx.ellipse(x + size / 2, y + u * 11, u * 6.5, u * 3.8, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#10b981';
-        ctx.beginPath();
-        ctx.ellipse(x + size / 2, y + u * 8, u * 5.8, u * 6.2, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Cream belly plates
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(x + u * 5.5, y + u * 8, u * 5, u * 5.5);
-        ctx.fillStyle = '#ca8a04';
-        ctx.fillRect(x + u * 5.5, y + u * 9.5, u * 5, u * 1.2);
-        ctx.fillRect(x + u * 5.5, y + u * 11.5, u * 5, u * 1.2);
-
-        // Big cute eyes
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x + u * 4.2, y + u * 4.5, u * 2.8, u * 3.5);
-        ctx.fillRect(x + u * 9, y + u * 4.5, u * 2.8, u * 3.5);
-
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(x + u * 5.5, y + u * 5.5, u * 1.5, u * 2.2);
-        ctx.fillRect(x + u * 10.2, y + u * 5.5, u * 1.5, u * 2.2);
-
-        // Flickering tongue
-        if (Math.floor(time * 5) % 2 === 0) {
-          ctx.fillStyle = '#ef4444';
-          ctx.fillRect(x + u * 7.5, y + u * 8.5, u, u * 2.5);
-        }
+        this.drawSpriteCentered(ctx, 'SNAKEY', x, y, size, { scale: 0.94, offsetY: idleBob, flipX });
         break;
       }
 
       case 'GOLG': {
-        // Detailed stone dragon gargoyle
-        const isAwake = enemy.isAwake;
-        ctx.fillStyle = '#047857';
-        ctx.fillRect(x + u * 2, y + u * 3, u * 12, u * 11);
+        const key: SpriteKey = enemy.isAwake ? 'GOLG_FIRE' : 'GOLG_DRAGON';
+        this.drawSpriteCentered(ctx, key, x, y, size, {
+          scale: 0.96,
+          offsetY: enemy.isAwake ? Math.sin(time * 12) * u : 0,
+          flipX
+        });
 
-        // Curved dragon horns
-        ctx.fillStyle = '#92400e';
-        ctx.fillRect(x + u * 1.5, y + u * 0.5, u * 2.5, u * 3.5);
-        ctx.fillRect(x + u * 12, y + u * 0.5, u * 2.5, u * 3.5);
+        // Directional facing indicator pip so player sees Golg's exact firing lane!
+        let gx = x + size / 2;
+        let gy = y + size / 2;
+        if (enemy.dir === 'UP') gy -= u * 7;
+        else if (enemy.dir === 'DOWN') gy += u * 7;
+        else if (enemy.dir === 'LEFT') gx -= u * 7;
+        else if (enemy.dir === 'RIGHT') gx += u * 7;
+        ctx.save();
+        ctx.fillStyle = enemy.isAwake ? '#ff9554' : '#f1c471';
+        ctx.strokeStyle = this.PALETTES.OUTLINE;
+        ctx.lineWidth = u * 0.8;
+        ctx.beginPath();
+        ctx.arc(gx, gy, u * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
 
-        // Belly
-        ctx.fillStyle = '#fde047';
-        ctx.fillRect(x + u * 4.5, y + u * 8, u * 7, u * 5.5);
-
-        if (!isAwake) {
-          // Closed eyes (sleeping)
-          ctx.fillStyle = '#064e3b';
-          ctx.fillRect(x + u * 3.5, y + u * 6, u * 3.5, u * 1.5);
-          ctx.fillRect(x + u * 9, y + u * 6, u * 3.5, u * 1.5);
-
-          // Snoring "Zzz"
-          const zFloat = (time * 2) % 3;
+        if (!enemy.isAwake) {
+          const zFloat = (time * 2.2) % 3;
+          ctx.save();
           ctx.fillStyle = '#ffffff';
-          ctx.font = `bold ${Math.floor(u * 5.5)}px 'Press Start 2P', monospace`;
-          ctx.fillText('Z', x + u * 11, y + u * 1.5 - zFloat * u * 2);
-        } else {
-          // Glowing red/orange dragon fire eyes
-          ctx.fillStyle = '#f97316';
-          ctx.fillRect(x + u * 3.5, y + u * 5, u * 3.5, u * 3.5);
-          ctx.fillRect(x + u * 9, y + u * 5, u * 3.5, u * 3.5);
-
-          ctx.fillStyle = '#fef08a';
-          ctx.fillRect(x + u * 4.5, y + u * 6, u * 1.5, u * 1.5);
-          ctx.fillRect(x + u * 10, y + u * 6, u * 1.5, u * 1.5);
+          ctx.strokeStyle = this.PALETTES.OUTLINE;
+          ctx.lineWidth = u * 1.4;
+          ctx.font = `bold ${Math.floor(u * 5.2)}px 'Press Start 2P', monospace`;
+          ctx.strokeText('Z', x + u * 10.5, y + u * 3 - zFloat * u * 2);
+          ctx.fillText('Z', x + u * 10.5, y + u * 3 - zFloat * u * 2);
+          ctx.restore();
         }
         break;
       }
 
       case 'MEDUSA': {
-        // Carved Gorgon statue with glowing ruby eyes
-        ctx.fillStyle = '#475569';
-        ctx.fillRect(x + u * 2, y + u * 3, u * 12, u * 11);
-
-        // Serpent crown hair
-        ctx.fillStyle = '#334155';
-        ctx.fillRect(x + u * 1, y + u * 1, u * 14, u * 3.5);
-        ctx.fillRect(x + u * 0.5, y + u * 3.5, u * 2, u * 5);
-        ctx.fillRect(x + u * 13.5, y + u * 3.5, u * 2, u * 5);
-
-        // Incandescent ruby red eyes
-        ctx.fillStyle = '#ef4444';
-        ctx.fillRect(x + u * 4, y + u * 6, u * 3, u * 2.2);
-        ctx.fillRect(x + u * 9, y + u * 6, u * 3, u * 2.2);
-
-        ctx.fillStyle = '#fee2e2';
-        ctx.fillRect(x + u * 5, y + u * 6.5, u * 1.2, u * 1.2);
-        ctx.fillRect(x + u * 10, y + u * 6.5, u * 1.2, u * 1.2);
+        this.drawSpriteCentered(ctx, 'MEDUSA_EYE', x, y, size, { scale: 0.96 });
         break;
       }
 
       case 'DON_MEDUSA': {
-        // Menacing floating purple/gold spiked medusa
-        const bob = Math.sin(time * 6) * (u * 1.5);
-        ctx.fillStyle = '#6b21a8';
-        ctx.fillRect(x + u * 2, y + u * 2 + bob, u * 12, u * 12);
-
-        // Gold spikes
-        ctx.fillStyle = '#f59e0b';
-        ctx.fillRect(x + u * 7, y + bob - u * 1.5, u * 2, u * 3);
-        ctx.fillRect(x + u * 7, y + u * 14.5 + bob, u * 2, u * 3);
-        ctx.fillRect(x - u * 1.5, y + u * 7 + bob, u * 3, u * 2);
-        ctx.fillRect(x + u * 14.5, y + u * 7 + bob, u * 3, u * 2);
-
-        // Glowing crimson center eye
-        ctx.fillStyle = '#dc2626';
-        ctx.beginPath();
-        ctx.arc(x + size / 2, y + size / 2 + bob, u * 3.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(x + size / 2 - u, y + size / 2 - u + bob, u * 2, u * 2);
+        const hover = Math.sin(time * 6) * (u * 1.5);
+        this.drawSpriteCentered(ctx, 'DON_MEDUSA', x, y, size, { scale: 0.98, offsetY: hover });
         break;
       }
 
       case 'SKULL': {
-        // Polished bone skull
-        const isAwake = enemy.isAwake;
-        ctx.fillStyle = '#f1f5f9';
-        ctx.fillRect(x + u * 3, y + u * 2, u * 10, u * 10.5);
-        ctx.fillRect(x + u * 4.5, y + u * 11, u * 7, u * 3);
+        this.drawSpriteCentered(ctx, 'SKULL', x, y, size, {
+          scale: 0.94,
+          offsetY: enemy.isAwake ? Math.sin(time * 10) * u : 0,
+          alpha: enemy.isAwake ? 1 : 0.85
+        });
 
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(x + u * 4.5, y + u * 5, u * 2.8, u * 3.5);
-        ctx.fillRect(x + u * 8.7, y + u * 5, u * 2.8, u * 3.5);
-        ctx.fillRect(x + u * 7, y + u * 8.5, u * 2, u * 1.8);
-
-        if (isAwake) {
-          // Blue spectral flame eyes
-          ctx.fillStyle = '#38bdf8';
-          ctx.fillRect(x + u * 5.2, y + u * 6, u * 1.5, u * 1.5);
-          ctx.fillRect(x + u * 9.4, y + u * 6, u * 1.5, u * 1.5);
+        if (!enemy.isAwake) {
+          const zFloat = (time * 2) % 3;
+          ctx.save();
+          ctx.fillStyle = '#b8dce5';
+          ctx.strokeStyle = this.PALETTES.OUTLINE;
+          ctx.lineWidth = u * 1.3;
+          ctx.font = `bold ${Math.floor(u * 4.8)}px 'Press Start 2P', monospace`;
+          ctx.strokeText('Z', x + u * 10.5, y + u * 3 - zFloat * u * 2);
+          ctx.fillText('Z', x + u * 10.5, y + u * 3 - zFloat * u * 2);
+          ctx.restore();
         }
         break;
       }
 
       case 'ALMA': {
-        // Crimson armored armadillo
-        ctx.fillStyle = '#dc2626';
-        if (enemy.isRolling) {
-          // Spinning ball with motion trail
-          ctx.beginPath();
-          ctx.arc(x + size / 2, y + size / 2, u * 6.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#fef08a';
-          ctx.fillRect(x + size / 2 - u * 2.5, y + size / 2 - u * 2.5, u * 5, u * 5);
-        } else {
-          ctx.beginPath();
-          ctx.arc(x + size / 2, y + size / 2 - u, u * 6.5, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = '#fed7aa';
-          ctx.fillRect(x + u * 4, y + u * 8, u * 8, u * 5.5);
-
-          ctx.fillStyle = '#0f172a';
-          ctx.fillRect(x + u * 5, y + u * 5, u * 1.8, u * 2);
-          ctx.fillRect(x + u * 9.2, y + u * 5, u * 1.8, u * 2);
-        }
+        this.drawSpriteCentered(ctx, 'ALMA', x, y, size, {
+          scale: 0.96,
+          rotation: enemy.isRolling ? time * 16 : 0,
+          flipX
+        });
         break;
       }
 
       case 'ROCKY': {
-        // Heavy ancient golem
-        ctx.fillStyle = '#451a03';
-        ctx.fillRect(x + u * 2, y + u * 2, u * 12, u * 12);
+        this.drawSpriteCentered(ctx, 'ROCKY', x, y, size, { scale: 0.98, offsetY: idleBob, flipX });
+        break;
+      }
 
-        ctx.fillStyle = '#78350f';
-        ctx.fillRect(x + u * 3, y + u * 3, u * 10, u * 10);
+      case 'LEEPER': {
+        if (enemy.isSleepingObstacle) {
+          // Permanently sleeping Leeper blocker with subtle blue halo + Zzz!
+          ctx.save();
+          ctx.fillStyle = 'rgba(113, 221, 238, 0.22)';
+          ctx.beginPath();
+          ctx.arc(x + size / 2, y + size / 2 + u * 1.5, u * 6.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
 
-        // Glowing runic eyes
-        ctx.fillStyle = '#f59e0b';
-        ctx.fillRect(x + u * 4.5, y + u * 5.5, u * 2.5, u * 2);
-        ctx.fillRect(x + u * 9, y + u * 5.5, u * 2.5, u * 2);
+          this.drawSpriteCentered(ctx, 'LEEPER', x, y, size, {
+            scale: 0.88,
+            offsetY: u * 1.2,
+            alpha: 0.88
+          });
+
+          const zFloat = (time * 1.8) % 3;
+          ctx.save();
+          ctx.fillStyle = '#71ddee';
+          ctx.strokeStyle = this.PALETTES.OUTLINE;
+          ctx.lineWidth = u * 1.3;
+          ctx.font = `bold ${Math.floor(u * 4.6)}px 'Press Start 2P', monospace`;
+          ctx.strokeText('Z', x + u * 10, y + u * 3.5 - zFloat * u * 2);
+          ctx.fillText('Z', x + u * 10, y + u * 3.5 - zFloat * u * 2);
+          ctx.restore();
+        } else {
+          // Awake hopping Leeper!
+          const hop = -Math.abs(Math.sin(time * 7 + enemy.startX)) * (u * 2.2);
+          this.drawSpriteCentered(ctx, 'LEEPER', x, y, size, {
+            scale: 0.95,
+            offsetY: hop,
+            flipX
+          });
+        }
         break;
       }
     }
@@ -1075,21 +883,57 @@ export class GBASpriteRenderer {
     const y = shot.y * size;
     const u = size / 16;
 
-    // Glowing cyan/white magical projectile with energy halo
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.4)';
+    // Cyan aura halo
+    ctx.save();
+    ctx.fillStyle = 'rgba(113, 221, 238, 0.42)';
     ctx.beginPath();
-    ctx.arc(x + size / 2, y + size / 2, u * 5.5, 0, Math.PI * 2);
+    ctx.arc(x + size / 2, y + size / 2, u * 5.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Spinning pixel-art Shuriken!
+    if (this.drawSpriteCentered(ctx, 'SHURIKEN', x, y, size, { scale: 0.72, rotation: time * 18 })) {
+      return;
+    }
+
+    ctx.fillStyle = '#71ddee';
+    ctx.beginPath();
+    ctx.arc(x + size / 2, y + size / 2, u * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  static drawFireball(ctx: CanvasRenderingContext2D, fb: Fireball, size: number, time: number) {
+    if (!fb.active) return;
+    const cx = fb.x * size + size / 2;
+    const cy = fb.y * size + size / 2;
+    const u = size / 16;
+    const pulse = u * (4.6 + Math.sin(time * 28) * 0.7);
+
+    ctx.save();
+    // Dark outline
+    ctx.fillStyle = this.PALETTES.OUTLINE;
+    ctx.beginPath();
+    ctx.arc(cx, cy, pulse + u * 1.1, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#38bdf8';
+    // Crimson outer flame
+    ctx.fillStyle = '#d14b34';
     ctx.beginPath();
-    ctx.arc(x + size / 2, y + size / 2, u * 3.8, 0, Math.PI * 2);
+    ctx.arc(cx, cy, pulse, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#ffffff';
+    // Orange mid flame
+    ctx.fillStyle = '#ff9554';
     ctx.beginPath();
-    ctx.arc(x + size / 2, y + size / 2, u * 2, 0, Math.PI * 2);
+    ctx.arc(cx, cy, pulse * 0.72, 0, Math.PI * 2);
     ctx.fill();
+
+    // Bright yellow hot core
+    ctx.fillStyle = '#ffe18d';
+    ctx.beginPath();
+    ctx.arc(cx, cy, pulse * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   static drawLaser(ctx: CanvasRenderingContext2D, laser: LaserBeam, size: number) {
@@ -1103,30 +947,35 @@ export class GBASpriteRenderer {
 
     ctx.save();
     if (laser.sourceType === 'GOLG') {
-      // Fireball beam
-      ctx.strokeStyle = '#f97316';
-      ctx.lineWidth = u * 6;
+      ctx.strokeStyle = '#d14b34';
+      ctx.lineWidth = u * 6.5;
       ctx.beginPath();
       ctx.moveTo(startX, startY);
       ctx.lineTo(endX, endY);
       ctx.stroke();
 
-      ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = u * 2.8;
+      ctx.strokeStyle = '#ff9554';
+      ctx.lineWidth = u * 4;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(endX, endY);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ffe18d';
+      ctx.lineWidth = u * 2;
       ctx.beginPath();
       ctx.moveTo(startX, startY);
       ctx.lineTo(endX, endY);
       ctx.stroke();
     } else {
-      // Medusa electric lethal beam
-      ctx.strokeStyle = 'rgba(236, 72, 153, 0.5)';
+      ctx.strokeStyle = 'rgba(224, 57, 76, 0.55)';
       ctx.lineWidth = u * 7;
       ctx.beginPath();
       ctx.moveTo(startX, startY);
       ctx.lineTo(endX, endY);
       ctx.stroke();
 
-      ctx.strokeStyle = '#ec4899';
+      ctx.strokeStyle = '#e0394c';
       ctx.lineWidth = u * 3.5;
       ctx.beginPath();
       ctx.moveTo(startX, startY);

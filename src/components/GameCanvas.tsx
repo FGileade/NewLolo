@@ -1,60 +1,35 @@
 /**
  * ADVENTURES OF LOLO - GBA EDITION
  * Game Canvas Component
- * Renders 11x11 playfield + GBA environmental effects at crisp 60fps
+ * Runs an isolated 60fps requestAnimationFrame loop reading directly from liveRef
+ * with smooth sub-tile interpolation, Special Power target reticle, and Ninja Adventure sprites
  */
 
 import React, { useRef, useEffect } from 'react';
-import {
-  TileType,
-  PlayerState,
-  HeartFramer,
-  EmeraldFramer,
-  JewelChest,
-  Enemy,
-  MagicShot,
-  LaserBeam,
-  RoomDefinition,
-  Particle
-} from '../game/types';
+import { LiveRenderState, Particle } from '../game/types';
 import { GBASpriteRenderer } from '../game/sprites';
+import { HeroSkin, spriteAtlas } from '../game/spriteAtlas';
 
 interface GameCanvasProps {
-  currentLevel: RoomDefinition;
-  grid: TileType[][];
-  player: PlayerState;
-  hearts: HeartFramer[];
-  emeralds: EmeraldFramer[];
-  chest: JewelChest;
-  enemies: Enemy[];
-  magicShot: MagicShot | null;
-  laserBeam: LaserBeam | null;
+  liveRef: React.MutableRefObject<LiveRenderState>;
   crtEnabled: boolean;
+  heroSkin: HeroSkin;
 }
 
-export const GameCanvas: React.FC<GameCanvasProps> = ({
-  currentLevel,
-  grid,
-  player,
-  hearts,
-  emeralds,
-  chest,
-  enemies,
-  magicShot,
-  laserBeam,
-  crtEnabled
-}) => {
+export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, heroSkin }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<Particle[]>([]);
+  const heroSkinRef = useRef<HeroSkin>(heroSkin);
+  heroSkinRef.current = heroSkin;
 
   useEffect(() => {
+    spriteAtlas.load();
+
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Grid: 11x11 inside + 1 border wall tile around perimeter
-    // 13x13 tiles at 36px = 468px (scalable to any viewport)
     const TILES_COUNT = 13;
     const TILE_SIZE = 36;
     const LOGICAL_WIDTH = TILES_COUNT * TILE_SIZE;
@@ -64,150 +39,219 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     canvas.width = LOGICAL_WIDTH * dpr;
     canvas.height = LOGICAL_HEIGHT * dpr;
 
-    ctx.save();
-    ctx.scale(dpr, dpr);
-    ctx.imageSmoothingEnabled = false;
+    let animId: number;
+    let lastTime = performance.now();
 
-    // Clear background
-    ctx.fillStyle = '#050814';
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    const renderFrame = (now: number) => {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      const time = now / 1000;
 
-    const time = performance.now() / 1000;
-    const theme = currentLevel.theme || 'CASTLE';
+      const {
+        currentLevel,
+        grid,
+        player,
+        hearts,
+        emeralds,
+        chest,
+        enemies,
+        magicShot,
+        fireballs,
+        laserBeam
+      } = liveRef.current;
 
-    // 1. Draw Outer Castle Perimeter Walls
-    for (let c = 0; c < TILES_COUNT; c++) {
-      for (let r = 0; r < TILES_COUNT; r++) {
-        const isBorder = c === 0 || c === TILES_COUNT - 1 || r === 0 || r === TILES_COUNT - 1;
-        if (isBorder) {
-          if (r === 0 && c === 6) {
-            GBASpriteRenderer.drawExitDoor(ctx, c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, chest.isCollected, theme);
-          } else {
-            GBASpriteRenderer.drawWall(ctx, c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, theme, true);
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.imageSmoothingEnabled = false;
+
+      // Clear background
+      ctx.fillStyle = '#141b1b';
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+      const theme = currentLevel.theme || 'CASTLE';
+
+      // 1. Draw Outer Perimeter Walls & Exit Door
+      for (let c = 0; c < TILES_COUNT; c++) {
+        for (let r = 0; r < TILES_COUNT; r++) {
+          const isBorder = c === 0 || c === TILES_COUNT - 1 || r === 0 || r === TILES_COUNT - 1;
+          if (isBorder) {
+            if (r === 0 && c === 6) {
+              GBASpriteRenderer.drawExitDoor(ctx, c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, chest.isCollected, theme);
+            } else {
+              GBASpriteRenderer.drawWall(ctx, c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, theme, true);
+            }
           }
         }
       }
-    }
 
-    // Playfield offset inside perimeter (1 tile margin)
-    ctx.save();
-    ctx.translate(TILE_SIZE, TILE_SIZE);
+      // Playfield offset inside perimeter (1 tile margin)
+      ctx.save();
+      ctx.translate(TILE_SIZE, TILE_SIZE);
 
-    // 2. Draw Floor & Terrain Tiles
-    for (let r = 0; r < 11; r++) {
-      for (let c = 0; c < 11; c++) {
-        const tile = grid[r]?.[c] || 'EMPTY';
-        const px = c * TILE_SIZE;
-        const py = r * TILE_SIZE;
+      // 2. Draw Floor & Terrain Tiles
+      for (let r = 0; r < 11; r++) {
+        for (let c = 0; c < 11; c++) {
+          const tile = grid[r]?.[c] || 'EMPTY';
+          const px = c * TILE_SIZE;
+          const py = r * TILE_SIZE;
 
-        if (tile === 'WALL') {
-          GBASpriteRenderer.drawWall(ctx, px, py, TILE_SIZE, theme, false);
-        } else if (tile === 'TREE') {
-          GBASpriteRenderer.drawTree(ctx, px, py, TILE_SIZE, theme);
-        } else if (tile === 'ROCK') {
-          GBASpriteRenderer.drawRock(ctx, px, py, TILE_SIZE, theme);
-        } else if (tile === 'WATER' || tile === 'LAVA') {
-          GBASpriteRenderer.drawWater(ctx, px, py, TILE_SIZE, time, theme);
-        } else if (tile === 'BRIDGE_H') {
-          GBASpriteRenderer.drawBridge(ctx, px, py, TILE_SIZE, false, theme);
-        } else if (tile === 'BRIDGE_V') {
-          GBASpriteRenderer.drawBridge(ctx, px, py, TILE_SIZE, true, theme);
-        } else if (tile === 'ARROW_UP') {
-          GBASpriteRenderer.drawArrow(ctx, px, py, TILE_SIZE, 'UP', theme);
-        } else if (tile === 'ARROW_DOWN') {
-          GBASpriteRenderer.drawArrow(ctx, px, py, TILE_SIZE, 'DOWN', theme);
-        } else if (tile === 'ARROW_LEFT') {
-          GBASpriteRenderer.drawArrow(ctx, px, py, TILE_SIZE, 'LEFT', theme);
-        } else if (tile === 'ARROW_RIGHT') {
-          GBASpriteRenderer.drawArrow(ctx, px, py, TILE_SIZE, 'RIGHT', theme);
-        } else {
-          GBASpriteRenderer.drawFloor(ctx, px, py, TILE_SIZE, c, r, theme);
+          if (tile === 'WALL') {
+            GBASpriteRenderer.drawWall(ctx, px, py, TILE_SIZE, theme, false);
+          } else if (tile === 'GRASS') {
+            GBASpriteRenderer.drawGrass(ctx, px, py, TILE_SIZE, c, r);
+          } else if (tile === 'SAND') {
+            GBASpriteRenderer.drawSand(ctx, px, py, TILE_SIZE, c, r);
+          } else if (tile === 'TREE') {
+            GBASpriteRenderer.drawTree(ctx, px, py, TILE_SIZE, theme);
+          } else if (tile === 'ROCK') {
+            GBASpriteRenderer.drawRock(ctx, px, py, TILE_SIZE, theme);
+          } else if (tile === 'WATER') {
+            GBASpriteRenderer.drawWater(ctx, px, py, TILE_SIZE, time, theme, false);
+          } else if (tile === 'LAVA') {
+            GBASpriteRenderer.drawWater(ctx, px, py, TILE_SIZE, time, theme, true);
+          } else if (tile === 'BRIDGE_H') {
+            GBASpriteRenderer.drawBridge(ctx, px, py, TILE_SIZE, false, theme);
+          } else if (tile === 'BRIDGE_V') {
+            GBASpriteRenderer.drawBridge(ctx, px, py, TILE_SIZE, true, theme);
+          } else if (tile === 'ARROW_UP') {
+            GBASpriteRenderer.drawArrow(ctx, px, py, TILE_SIZE, 'UP', theme);
+          } else if (tile === 'ARROW_DOWN') {
+            GBASpriteRenderer.drawArrow(ctx, px, py, TILE_SIZE, 'DOWN', theme);
+          } else if (tile === 'ARROW_LEFT') {
+            GBASpriteRenderer.drawArrow(ctx, px, py, TILE_SIZE, 'LEFT', theme);
+          } else if (tile === 'ARROW_RIGHT') {
+            GBASpriteRenderer.drawArrow(ctx, px, py, TILE_SIZE, 'RIGHT', theme);
+          } else {
+            GBASpriteRenderer.drawFloor(ctx, px, py, TILE_SIZE, c, r, theme);
+          }
         }
       }
-    }
 
-    // 3. Draw Heart Framers
-    hearts.forEach(h => {
-      GBASpriteRenderer.drawHeartFramer(ctx, h, TILE_SIZE, time);
-    });
+      // 2b. Highlight valid Special Power target tile directly in front of Lolo!
+      if (player.powerAvailable && !player.powerUsed && player.powerType && !player.isDead && !player.isVictory) {
+        const dx = player.dir === 'RIGHT' ? 1 : player.dir === 'LEFT' ? -1 : 0;
+        const dy = player.dir === 'DOWN' ? 1 : player.dir === 'UP' ? -1 : 0;
+        const tx = player.x + dx;
+        const ty = player.y + dy;
+        if (tx >= 0 && tx < 11 && ty >= 0 && ty < 11) {
+          const targetTile = grid[ty][tx];
+          const isValid =
+            (player.powerType === 'HAMMER' && targetTile === 'ROCK') ||
+            (player.powerType === 'BRIDGE' && (targetTile === 'WATER' || targetTile === 'LAVA')) ||
+            (player.powerType === 'ARROW_ROTATE' && targetTile.startsWith('ARROW_'));
 
-    // 4. Draw Jewel Chest
-    GBASpriteRenderer.drawChest(ctx, chest, TILE_SIZE, time);
+          if (isValid) {
+            const pulse = 0.55 + Math.sin(time * 9) * 0.35;
+            ctx.save();
+            ctx.strokeStyle = `rgba(255, 225, 141, ${pulse})`;
+            ctx.lineWidth = 3;
+            ctx.strokeRect(tx * TILE_SIZE + 2, ty * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+            ctx.fillStyle = `rgba(255, 225, 141, ${pulse * 0.2})`;
+            ctx.fillRect(tx * TILE_SIZE + 2, ty * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+            ctx.restore();
+          }
+        }
+      }
 
-    // 5. Draw Emerald Framers
-    emeralds.forEach(e => {
-      GBASpriteRenderer.drawEmeraldFramer(ctx, e, TILE_SIZE);
-    });
-
-    // 6. Draw Enemies
-    enemies.forEach(en => {
-      GBASpriteRenderer.drawEnemy(ctx, en, TILE_SIZE, time);
-    });
-
-    // 7. Draw Player (Lolo GBA Edition)
-    GBASpriteRenderer.drawLolo(ctx, player, TILE_SIZE, time);
-
-    // 8. Draw Magic Shots
-    if (magicShot && magicShot.active) {
-      GBASpriteRenderer.drawMagicShot(ctx, magicShot, TILE_SIZE, time);
-    }
-
-    // 9. Draw Laser Beams / Fireball Beams
-    if (laserBeam && laserBeam.active) {
-      GBASpriteRenderer.drawLaser(ctx, laserBeam, TILE_SIZE);
-    }
-
-    // 10. Ambient Environmental Particles (Minish Cap / Golden Sun style)
-    if (particlesRef.current.length < 16 && Math.random() < 0.2) {
-      const pColor =
-        theme === 'GARDENS'
-          ? '#86efac'
-          : theme === 'CRYSTAL_CAVERN'
-          ? '#67e8f9'
-          : theme === 'SUN_TEMPLE'
-          ? '#fef08a'
-          : theme === 'SHADOW_TOWER'
-          ? '#c084fc'
-          : '#fef08a';
-
-      particlesRef.current.push({
-        id: `p_${Math.random()}`,
-        x: Math.random() * (11 * TILE_SIZE),
-        y: Math.random() * (11 * TILE_SIZE),
-        vx: (Math.random() - 0.5) * 8,
-        vy: -4 - Math.random() * 8,
-        color: pColor,
-        size: 1.5 + Math.random() * 2,
-        alpha: 0.6,
-        life: 0,
-        maxLife: 2 + Math.random() * 2
+      // 3. Draw Water Egg Rafts underneath Lolo so Lolo stands cleanly ON TOP of the boat!
+      enemies.forEach(en => {
+        if (en.isEgg && en.isInWater) {
+          GBASpriteRenderer.drawEnemy(ctx, en, TILE_SIZE, time);
+        }
       });
-    }
 
-    // Update & draw particles
-    particlesRef.current = particlesRef.current.filter(p => {
-      p.life += 0.03;
-      p.x += p.vx * 0.03;
-      p.y += p.vy * 0.03;
-      const progress = p.life / p.maxLife;
-      if (progress >= 1) return false;
+      // 4. Draw Heart Framers
+      hearts.forEach(h => {
+        GBASpriteRenderer.drawHeartFramer(ctx, h, TILE_SIZE, time);
+      });
 
-      ctx.save();
-      ctx.globalAlpha = Math.sin(progress * Math.PI) * p.alpha;
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fill();
+      // 5. Draw Jewel Chest
+      GBASpriteRenderer.drawChest(ctx, chest, TILE_SIZE, time);
+
+      // 6. Draw Pushable Blocks (Crates)
+      emeralds.forEach(e => {
+        GBASpriteRenderer.drawEmeraldFramer(ctx, e, TILE_SIZE);
+      });
+
+      // 7. Draw Land Enemies & Sleeping Leepers
+      enemies.forEach(en => {
+        if (!(en.isEgg && en.isInWater)) {
+          GBASpriteRenderer.drawEnemy(ctx, en, TILE_SIZE, time);
+        }
+      });
+
+      // 8. Draw Hero Lolo
+      GBASpriteRenderer.drawLolo(ctx, player, TILE_SIZE, time, heroSkinRef.current);
+
+      // 9. Draw Magic Shots
+      if (magicShot && magicShot.active) {
+        GBASpriteRenderer.drawMagicShot(ctx, magicShot, TILE_SIZE, time);
+      }
+
+      // 10. Draw Moving Golg Fireballs
+      fireballs.forEach(fb => {
+        GBASpriteRenderer.drawFireball(ctx, fb, TILE_SIZE, time);
+      });
+
+      // 11. Draw Medusa Laser Beams
+      if (laserBeam && laserBeam.active) {
+        GBASpriteRenderer.drawLaser(ctx, laserBeam, TILE_SIZE);
+      }
+
+      // 12. Ambient Environmental Particles
+      if (particlesRef.current.length < 10 && Math.random() < 0.06) {
+        const pColor =
+          theme === 'GARDENS' || theme === 'CASTLE'
+            ? '#adbc3a'
+            : theme === 'CRYSTAL_CAVERN'
+            ? '#71ddee'
+            : theme === 'SUN_TEMPLE'
+            ? '#ffe18d'
+            : '#d3a2c0';
+
+        particlesRef.current.push({
+          id: `p_${Math.random()}`,
+          x: Math.random() * (11 * TILE_SIZE),
+          y: theme === 'CASTLE' || theme === 'GARDENS' ? -4 : Math.random() * (11 * TILE_SIZE),
+          vx: (Math.random() - 0.3) * 14,
+          vy: theme === 'CASTLE' || theme === 'GARDENS' ? 14 + Math.random() * 12 : -8 - Math.random() * 10,
+          color: pColor,
+          size: 2.2 + Math.random() * 1.4,
+          alpha: 0.72,
+          life: 0,
+          maxLife: 4 + Math.random() * 3
+        });
+      }
+
+      particlesRef.current = particlesRef.current.filter(p => {
+        p.life += dt;
+        p.x += (p.vx + Math.sin(time * 2.5 + p.life) * 8) * dt;
+        p.y += p.vy * dt;
+        const progress = p.life / p.maxLife;
+        if (progress >= 1 || p.y > 11 * TILE_SIZE + 8) return false;
+
+        ctx.save();
+        ctx.globalAlpha = Math.sin(progress * Math.PI) * p.alpha;
+        ctx.fillStyle = '#141b1b';
+        ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, Math.ceil(p.size) + 2, Math.ceil(p.size) + 2);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(Math.round(p.x), Math.round(p.y), Math.ceil(p.size), Math.ceil(p.size));
+        ctx.restore();
+        return true;
+      });
+
       ctx.restore();
-      return true;
-    });
+      ctx.restore();
 
-    ctx.restore(); // restore playfield translation
-    ctx.restore(); // restore scale & root
-  }, [currentLevel, grid, player, hearts, emeralds, chest, enemies, magicShot, laserBeam]);
+      animId = requestAnimationFrame(renderFrame);
+    };
+
+    animId = requestAnimationFrame(renderFrame);
+    return () => cancelAnimationFrame(animId);
+  }, [liveRef]);
 
   return (
-    <div className={`relative inline-block rounded-2xl overflow-hidden shadow-2xl border-4 border-amber-500/40 bg-slate-950 ${crtEnabled ? 'crt-screen' : ''}`}>
+    <div className={`relative inline-block rounded-2xl overflow-hidden shadow-2xl border-4 border-[#d78b4a]/80 bg-[#141b1b] ${crtEnabled ? 'crt-screen' : ''}`}>
       <canvas
         ref={canvasRef}
         style={{
@@ -215,7 +259,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           height: 'min(92vw, 468px)',
           display: 'block'
         }}
-        className="pixelated bg-slate-950"
+        className="pixelated bg-[#141b1b]"
       />
     </div>
   );

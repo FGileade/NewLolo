@@ -2,32 +2,36 @@
  * ADVENTURES OF LOLO - GBA EDITION
  * Virtual Game Boy Advance Handheld Controls
  * Styled after the classic Indigo GBA with responsive, non-occluding layout
- * Features debounced touch/click handling to guarantee single-tile stepping without skipping
+ * Features debounced touch/click handling (no double-step!) and Special Power B-button support
  */
 
 import React, { useRef, useEffect, useCallback } from 'react';
-import { Direction } from '../game/types';
-import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Wand2, RotateCcw, Undo2 } from 'lucide-react';
+import { Direction, SpecialPowerType } from '../game/types';
+import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Wand2, RotateCcw, Undo2, Sparkles } from 'lucide-react';
 
 interface MobileControlsProps {
   onMove: (dir: Direction) => void;
   onShoot: () => void;
+  onUsePower: () => void;
   onReset: () => void;
   onUndo: () => void;
+  powerType: SpecialPowerType | null;
+  powerAvailable: boolean;
 }
 
 export const MobileControls: React.FC<MobileControlsProps> = ({
   onMove,
   onShoot,
+  onUsePower,
   onReset,
-  onUndo
+  onUndo,
+  powerType,
+  powerAvailable
 }) => {
-  // Track last touch timestamp to ignore simulated mouse click events
   const lastTouchTimeRef = useRef<number>(0);
   const activeRepeatTimerRef = useRef<number | null>(null);
   const activeIntervalTimerRef = useRef<number | null>(null);
 
-  // Clear any holding timers
   const stopRepeat = useCallback(() => {
     if (activeRepeatTimerRef.current !== null) {
       clearTimeout(activeRepeatTimerRef.current);
@@ -43,13 +47,11 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
     return () => stopRepeat();
   }, [stopRepeat]);
 
-  // Handle directional press (supports both single tap and hold-to-step)
   const handleDirectionPress = useCallback((dir: Direction, isTouch: boolean) => {
     stopRepeat();
     if (isTouch) {
       lastTouchTimeRef.current = Date.now();
     } else {
-      // If a touch occurred recently (< 450ms), ignore simulated mouse click!
       if (Date.now() - lastTouchTimeRef.current < 450) {
         return;
       }
@@ -58,15 +60,14 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
     // Step 1 tile immediately
     onMove(dir);
 
-    // If held down, auto-repeat with steady cadence after initial delay
+    // Hold-to-walk cadence after deliberate hold
     activeRepeatTimerRef.current = window.setTimeout(() => {
       activeIntervalTimerRef.current = window.setInterval(() => {
         onMove(dir);
-      }, 160);
+      }, 155);
     }, 280);
   }, [onMove, stopRepeat]);
 
-  // Handle Action button press (A, B, Undo, Reset)
   const handleActionPress = useCallback((action: () => void, isTouch: boolean) => {
     if (isTouch) {
       lastTouchTimeRef.current = Date.now();
@@ -78,19 +79,26 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
     action();
   }, []);
 
+  const hasReadyPower = Boolean(powerType && powerAvailable);
+  const bButtonAction = hasReadyPower ? onUsePower : onReset;
+  const bButtonLabel = hasReadyPower
+    ? powerType === 'HAMMER'
+      ? 'MARTELO'
+      : powerType === 'BRIDGE'
+      ? 'PONTE'
+      : 'SETA'
+    : 'RESET';
+
   return (
-    <div className="w-full max-w-[468px] mt-2 select-none touch-none pb-2 font-pixel">
+    <div className="w-full max-w-[468px] mt-1 select-none touch-none pb-2 font-pixel">
       {/* Handheld GBA Shell Frame */}
-      <div className="flex items-center justify-between gap-3 px-3 py-3 bg-gradient-to-b from-indigo-950/90 via-slate-900/95 to-indigo-950/90 border-2 border-indigo-700/60 rounded-3xl shadow-2xl backdrop-blur-sm">
+      <div className="flex items-center justify-between gap-3 px-3 py-3 bg-gradient-to-b from-indigo-950/95 via-slate-900 to-indigo-950/95 border-2 border-indigo-700/60 rounded-3xl shadow-2xl">
         {/* GBA Matte Black D-Pad */}
         <div className="relative w-36 h-36 flex items-center justify-center shrink-0">
-          {/* Circular thumb well */}
           <div className="absolute w-28 h-28 rounded-full bg-slate-950/80 border border-indigo-900/50 shadow-inner" />
-
-          {/* D-Pad Center Pivot */}
           <div className="absolute w-11 h-11 bg-slate-900 border border-slate-700/80 rounded-sm" />
 
-          {/* UP Button */}
+          {/* UP */}
           <button
             onTouchStart={(e) => { e.preventDefault(); handleDirectionPress('UP', true); }}
             onTouchEnd={(e) => { e.preventDefault(); stopRepeat(); }}
@@ -103,7 +111,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
             <ChevronUp size={22} />
           </button>
 
-          {/* DOWN Button */}
+          {/* DOWN */}
           <button
             onTouchStart={(e) => { e.preventDefault(); handleDirectionPress('DOWN', true); }}
             onTouchEnd={(e) => { e.preventDefault(); stopRepeat(); }}
@@ -116,7 +124,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
             <ChevronDown size={22} />
           </button>
 
-          {/* LEFT Button */}
+          {/* LEFT */}
           <button
             onTouchStart={(e) => { e.preventDefault(); handleDirectionPress('LEFT', true); }}
             onTouchEnd={(e) => { e.preventDefault(); stopRepeat(); }}
@@ -129,7 +137,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
             <ChevronLeft size={22} />
           </button>
 
-          {/* RIGHT Button */}
+          {/* RIGHT */}
           <button
             onTouchStart={(e) => { e.preventDefault(); handleDirectionPress('RIGHT', true); }}
             onTouchEnd={(e) => { e.preventDefault(); stopRepeat(); }}
@@ -143,13 +151,13 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
           </button>
         </div>
 
-        {/* Center Select & Start pill buttons */}
+        {/* Center Undo & Reset buttons */}
         <div className="flex flex-col items-center gap-2">
           <button
             onTouchStart={(e) => { e.preventDefault(); handleActionPress(onUndo, true); }}
             onClick={(e) => { e.preventDefault(); handleActionPress(onUndo, false); }}
             title="Desfazer (U)"
-            className="flex items-center gap-1 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-900 border border-slate-600 rounded-full text-amber-300 shadow active:scale-95 transition-transform"
+            className="flex items-center gap-1 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-900 border border-slate-600 rounded-md text-amber-300 shadow active:scale-95 transition-transform"
           >
             <Undo2 size={12} />
             <span className="text-[8px]">DESFAZER</span>
@@ -159,26 +167,32 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
             onTouchStart={(e) => { e.preventDefault(); handleActionPress(onReset, true); }}
             onClick={(e) => { e.preventDefault(); handleActionPress(onReset, false); }}
             title="Reiniciar (X/R)"
-            className="flex items-center gap-1 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-900 border border-slate-600 rounded-full text-red-400 shadow active:scale-95 transition-transform"
+            className="flex items-center gap-1 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-900 border border-slate-600 rounded-md text-red-400 shadow active:scale-95 transition-transform"
           >
             <RotateCcw size={12} />
             <span className="text-[8px]">RESET</span>
           </button>
         </div>
 
-        {/* GBA Action Buttons: B & A angled layout */}
+        {/* GBA Action Buttons: B (Special Power / Reset) & A (Magic) */}
         <div className="flex items-center gap-3 pr-2 -rotate-12">
           {/* B Button */}
           <div className="flex flex-col items-center gap-1 mt-4">
             <button
-              onTouchStart={(e) => { e.preventDefault(); handleActionPress(onReset, true); }}
-              onClick={(e) => { e.preventDefault(); handleActionPress(onReset, false); }}
-              aria-label="Botão B"
-              className="w-13 h-13 rounded-full bg-gradient-to-b from-red-500 to-red-700 active:from-red-600 active:to-red-800 border-2 border-red-300 shadow-lg flex items-center justify-center text-white font-bold text-xs active:scale-95 transition-transform"
+              onTouchStart={(e) => { e.preventDefault(); handleActionPress(bButtonAction, true); }}
+              onClick={(e) => { e.preventDefault(); handleActionPress(bButtonAction, false); }}
+              aria-label={`Botão B (${bButtonLabel})`}
+              className={`w-13 h-13 rounded-full border-2 shadow-lg flex items-center justify-center font-bold text-xs active:scale-95 transition-transform ${
+                hasReadyPower
+                  ? 'bg-gradient-to-b from-amber-300 to-amber-600 border-amber-100 text-[#141b1b] animate-pulse'
+                  : 'bg-gradient-to-b from-red-500 to-red-700 border-red-300 text-white'
+              }`}
             >
-              B
+              {hasReadyPower ? <Sparkles size={18} /> : 'B'}
             </button>
-            <span className="text-[8px] text-slate-400 rotate-12">RESET</span>
+            <span className={`text-[8px] rotate-12 font-bold ${hasReadyPower ? 'text-amber-300' : 'text-slate-400'}`}>
+              {bButtonLabel}
+            </span>
           </div>
 
           {/* A Button (Magic) */}

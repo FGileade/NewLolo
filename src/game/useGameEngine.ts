@@ -1,140 +1,289 @@
 /**
- * NEW LOLO - Complete Game Engine Hook
- * Implements full 60fps simulation, collisions, enemy AI, puzzles & undo
+ * ADVENTURES OF LOLO - GBA EDITION
+ * Authentic Lolo 1, 2 & 3 Puzzle Engine
+ *
+ * Features:
+ * - Ref-driven 60fps deterministic loop (zero React 60fps state thrashing)
+ * - Smooth tile-to-tile interpolation with 1-step input buffer & sand slowdown
+ * - Authentic line-of-sight (Trees/Grass/Sand/Water/Arrows do NOT block beams or shots)
+ * - Working Egg Raft walking, sinking countdown, drowning & classic spawn-blocking
+ * - Medusa & Don Medusa invulnerability + obstacle-aware patrolling
+ * - Directional Gol fireballs, smart 2-axis Skull, charging Alma, pushing Rocky, sleeping Leeper
+ * - Special Powers (Hammer, Bridge Builder, Arrow Rotator) + full-grid Undo
  */
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Direction,
   TileType,
-  RoomDefinition,
   PlayerState,
   HeartFramer,
   EmeraldFramer,
   JewelChest,
   Enemy,
   MagicShot,
+  Fireball,
   LaserBeam,
   HistorySnapshot,
-  GameScreen
+  GameScreen,
+  RoomDefinition,
+  LiveRenderState
 } from './types';
 import { LEVELS } from './levels';
 import { sound } from './sound';
 
-const STORAGE_KEY = 'NEW_LOLO_PROGRESS_V1';
+const SAVE_KEY = 'NEW_LOLO_GBA_SAVE_V2';
+
+interface SavedProgress {
+  unlockedLevel: number;
+  currentLevelIndex: number;
+  highScore: number;
+}
+
+const DIR_DELTA: Record<Direction, { dx: number; dy: number }> = {
+  UP: { dx: 0, dy: -1 },
+  DOWN: { dx: 0, dy: 1 },
+  LEFT: { dx: -1, dy: 0 },
+  RIGHT: { dx: 1, dy: 0 }
+};
+
+function isArrowBlocking(tile: TileType, dir: Direction): boolean {
+  if (tile === 'ARROW_UP' && dir === 'DOWN') return true;
+  if (tile === 'ARROW_DOWN' && dir === 'UP') return true;
+  if (tile === 'ARROW_LEFT' && dir === 'RIGHT') return true;
+  if (tile === 'ARROW_RIGHT' && dir === 'LEFT') return true;
+  return false;
+}
+
+function rotateArrowClockwise(tile: TileType): TileType {
+  if (tile === 'ARROW_UP') return 'ARROW_RIGHT';
+  if (tile === 'ARROW_RIGHT') return 'ARROW_DOWN';
+  if (tile === 'ARROW_DOWN') return 'ARROW_LEFT';
+  if (tile === 'ARROW_LEFT') return 'ARROW_UP';
+  return tile;
+}
+
+function cloneGrid(grid: TileType[][]): TileType[][] {
+  return grid.map(row => [...row]);
+}
+
+function buildLiveState(level: RoomDefinition, lives: number, score: number): LiveRenderState {
+  const startDir = level.playerStart.dir || 'UP';
+  const px = level.playerStart.x;
+  const py = level.playerStart.y;
+
+  return {
+    currentLevel: level,
+    grid: cloneGrid(level.grid),
+    player: {
+      x: px,
+      y: py,
+      renderX: px,
+      renderY: py,
+      fromX: px,
+      fromY: py,
+      targetX: px,
+      targetY: py,
+      dir: startDir,
+      isMoving: false,
+      moveProgress: 1,
+      moveDuration: 125,
+      shots: 0,
+      lives,
+      score,
+      powerType: level.specialPower?.type ?? null,
+      powerHeartsNeeded: level.specialPower?.heartsNeeded ?? 0,
+      powerAvailable: false,
+      powerUsed: false,
+      isDead: false,
+      isVictory: false,
+      deathReason: undefined,
+      animationFrame: 0
+    },
+    hearts: level.hearts.map((h, i) => ({
+      id: `heart_${i}`,
+      x: h.x,
+      y: h.y,
+      shotsGranted: h.shots,
+      collected: false
+    })),
+    emeralds: level.emeralds.map((e, i) => ({
+      id: `emerald_${i}`,
+      x: e.x,
+      y: e.y,
+      renderX: e.x,
+      renderY: e.y
+    })),
+    chest: {
+      x: level.chest.x,
+      y: level.chest.y,
+      isOpen: false,
+      isCollected: false
+    },
+    enemies: level.enemies.map((e, i) => ({
+      id: `enemy_${i}`,
+      type: e.type,
+      x: e.x,
+      y: e.y,
+      renderX: e.x,
+      renderY: e.y,
+      startX: e.x,
+      startY: e.y,
+      dir: e.dir || (e.patrolAxis === 'Y' ? 'DOWN' : 'RIGHT'),
+      patrolMin: e.patrolMin,
+      patrolMax: e.patrolMax,
+      patrolAxis: e.patrolAxis,
+      patrolSpeed: e.patrolSpeed || 1.4,
+      isEgg: false,
+      isFlownAway: false,
+      isInWater: false,
+      isAwake: e.type !== 'GOLG' && e.type !== 'SKULL',
+      isRolling: false,
+      isSleepingObstacle: false,
+      lastMoveTime: performance.now() + 250 + i * 70,
+      fireCooldown: 0,
+      vanished: false
+    })),
+    magicShot: null,
+    fireballs: [],
+    laserBeam: null
+  };
+}
 
 export function useGameEngine() {
-  // Screen State
   const [screen, setScreen] = useState<GameScreen>('TITLE');
   const [currentLevelIndex, setCurrentLevelIndex] = useState<number>(0);
-  const [unlockedLevel, setUnlockedLevel] = useState<number>(1);
+  const [unlockedLevel, setUnlockedLevel] = useState<number>(0);
   const [highScore, setHighScore] = useState<number>(0);
-  const [crtEnabled, setCrtEnabled] = useState<boolean>(true);
+  const [crtEnabled, setCrtEnabled] = useState<boolean>(false);
 
-  // Active Room Definition
-  const currentLevel = LEVELS[currentLevelIndex] || LEVELS[0];
+  // Live 60fps mutable state read directly by GameCanvas
+  const liveRef = useRef<LiveRenderState>(buildLiveState(LEVELS[0], 5, 0));
 
-  // Game Playfield State
-  const [grid, setGrid] = useState<TileType[][]>(() => currentLevel.grid.map(row => [...row]));
-  const [player, setPlayer] = useState<PlayerState>({
-    x: currentLevel.playerStart.x,
-    y: currentLevel.playerStart.y,
-    targetX: currentLevel.playerStart.x,
-    targetY: currentLevel.playerStart.y,
-    dir: currentLevel.playerStart.dir || 'UP',
-    isMoving: false,
-    moveProgress: 0,
-    shots: 0,
-    lives: 5,
-    score: 0,
-    isDead: false,
-    isVictory: false,
-    animationFrame: 0
-  });
+  // Lightweight React HUD snapshot updated ONLY when discrete HUD values change
+  const [hudState, setHudState] = useState<{
+    currentLevel: RoomDefinition;
+    player: PlayerState;
+    hearts: HeartFramer[];
+  }>(() => ({
+    currentLevel: liveRef.current.currentLevel,
+    player: { ...liveRef.current.player },
+    hearts: liveRef.current.hearts.map(h => ({ ...h }))
+  }));
 
-  const [hearts, setHearts] = useState<HeartFramer[]>([]);
-  const [emeralds, setEmeralds] = useState<EmeraldFramer[]>([]);
-  const [chest, setChest] = useState<JewelChest>({ x: 5, y: 5, isOpen: false, isCollected: false });
-  const [enemies, setEnemies] = useState<Enemy[]>([]);
-  const [magicShot, setMagicShot] = useState<MagicShot | null>(null);
-  const [laserBeam, setLaserBeam] = useState<LaserBeam | null>(null);
-
-  // Undo History Stack
-  const historyRef = useRef<HistorySnapshot[]>([]);
-
-  // Simulation Refs for 60fps loop
-  const playerRef = useRef(player);
-  playerRef.current = player;
-
-  const heartsRef = useRef(hearts);
-  heartsRef.current = hearts;
-
-  const emeraldsRef = useRef(emeralds);
-  emeraldsRef.current = emeralds;
-
-  const chestRef = useRef(chest);
-  chestRef.current = chest;
-
-  const enemiesRef = useRef(enemies);
-  enemiesRef.current = enemies;
-
-  const magicShotRef = useRef(magicShot);
-  magicShotRef.current = magicShot;
-
-  const gridRef = useRef(grid);
-  gridRef.current = grid;
-
-  const screenRef = useRef(screen);
+  const screenRef = useRef<GameScreen>(screen);
   screenRef.current = screen;
 
-  const currentLevelRef = useRef(currentLevel);
-  currentLevelRef.current = currentLevel;
+  const levelIdxRef = useRef<number>(currentLevelIndex);
+  levelIdxRef.current = currentLevelIndex;
 
-  const lastPlayerMoveTimeRef = useRef<number>(0);
+  const unlockedLevelRef = useRef<number>(unlockedLevel);
+  unlockedLevelRef.current = unlockedLevel;
 
-  // Load Saved Progress
+  const highScoreRef = useRef<number>(highScore);
+  highScoreRef.current = highScore;
+
+  const historyRef = useRef<HistorySnapshot[]>([]);
+  const lastMoveRequestRef = useRef<number>(0);
+  const bufferedDirRef = useRef<Direction | null>(null);
+  const activePushRef = useRef<{
+    kind: 'EMERALD' | 'EGG';
+    id: string;
+    fromX: number;
+    fromY: number;
+    toX: number;
+    toY: number;
+  } | null>(null);
+  const pendingTimeoutRef = useRef<number | null>(null);
+  const laserCooldownRef = useRef<number>(0);
+
+  const syncHud = useCallback(() => {
+    const s = liveRef.current;
+    setHudState({
+      currentLevel: s.currentLevel,
+      player: { ...s.player },
+      hearts: s.hearts.map(h => ({ ...h }))
+    });
+  }, []);
+
+  const clearPendingTimeout = useCallback(() => {
+    if (pendingTimeoutRef.current !== null) {
+      window.clearTimeout(pendingTimeoutRef.current);
+      pendingTimeoutRef.current = null;
+    }
+  }, []);
+
+  // Load saved progress on mount
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const data = JSON.parse(saved);
-        if (data.unlockedLevel) setUnlockedLevel(Math.min(50, Math.max(1, data.unlockedLevel)));
-        if (data.highScore) setHighScore(data.highScore);
+      const savedStr = localStorage.getItem(SAVE_KEY);
+      if (savedStr) {
+        const saved: SavedProgress = JSON.parse(savedStr);
+        const safeUnlocked = Math.max(0, Math.min(saved.unlockedLevel || 0, LEVELS.length - 1));
+        setUnlockedLevel(safeUnlocked);
+        setHighScore(saved.highScore || 0);
       }
     } catch {
-      // ignore
+      // ignore storage errors
     }
   }, []);
 
-  // Save Progress
-  const saveProgress = useCallback((newUnlocked: number, newScore: number) => {
+  const saveProgress = useCallback((unlocked: number, currentIdx: number, scoreVal: number) => {
     try {
-      setUnlockedLevel(prev => {
-        const updated = Math.max(prev, newUnlocked);
-        setHighScore(hs => {
-          const maxHs = Math.max(hs, newScore);
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({ unlockedLevel: updated, highScore: maxHs }));
-          return maxHs;
-        });
-        return updated;
-      });
+      const nextHigh = Math.max(highScoreRef.current, scoreVal);
+      const nextUnlocked = Math.max(unlockedLevelRef.current, unlocked);
+      setHighScore(nextHigh);
+      setUnlockedLevel(nextUnlocked);
+      highScoreRef.current = nextHigh;
+      unlockedLevelRef.current = nextUnlocked;
+
+      const data: SavedProgress = {
+        unlockedLevel: nextUnlocked,
+        currentLevelIndex: currentIdx,
+        highScore: nextHigh
+      };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
     } catch {
-      // ignore
+      // ignore storage errors
     }
   }, []);
 
-  // Save snapshot for Undo
-  const pushHistorySnapshot = useCallback(() => {
-    const snap: HistorySnapshot = {
+  // Load or reset a specific level
+  const loadLevel = useCallback((index: number, preserveLives?: number, preserveScore?: number) => {
+    clearPendingTimeout();
+    const safeIndex = Math.max(0, Math.min(index, LEVELS.length - 1));
+    const level = LEVELS[safeIndex];
+    const nextLives = preserveLives !== undefined ? preserveLives : liveRef.current.player.lives;
+    const nextScore = preserveScore !== undefined ? preserveScore : liveRef.current.player.score;
+
+    liveRef.current = buildLiveState(level, nextLives, nextScore);
+    historyRef.current = [];
+    activePushRef.current = null;
+    bufferedDirRef.current = null;
+    laserCooldownRef.current = performance.now() + 250; // brief room-entry grace frame
+
+    setCurrentLevelIndex(safeIndex);
+    levelIdxRef.current = safeIndex;
+    syncHud();
+    sound.startBgm(level.theme);
+  }, [clearPendingTimeout, syncHud]);
+
+  // Save Undo snapshot
+  const pushHistory = useCallback(() => {
+    const s = liveRef.current;
+    const snapshot: HistorySnapshot = {
+      grid: cloneGrid(s.grid),
       player: {
-        x: playerRef.current.x,
-        y: playerRef.current.y,
-        dir: playerRef.current.dir,
-        shots: playerRef.current.shots
+        x: s.player.x,
+        y: s.player.y,
+        dir: s.player.dir,
+        shots: s.player.shots,
+        powerAvailable: s.player.powerAvailable,
+        powerUsed: s.player.powerUsed
       },
-      hearts: heartsRef.current.map(h => ({ id: h.id, collected: h.collected })),
-      emeralds: emeraldsRef.current.map(e => ({ id: e.id, x: e.x, y: e.y })),
-      enemies: enemiesRef.current.map(en => ({
+      hearts: s.hearts.map(h => ({ id: h.id, collected: h.collected })),
+      emeralds: s.emeralds.map(e => ({ id: e.id, x: e.x, y: e.y })),
+      enemies: s.enemies.map(en => ({
         id: en.id,
         x: en.x,
         y: en.y,
@@ -142,910 +291,1234 @@ export function useGameEngine() {
         isEgg: en.isEgg,
         eggTimer: en.eggTimer,
         isInWater: en.isInWater,
+        waterTimer: en.waterTimer,
         isFlownAway: en.isFlownAway,
-        respawnTimer: en.respawnTimer
+        respawnTimer: en.respawnTimer,
+        isAwake: en.isAwake,
+        isSleepingObstacle: en.isSleepingObstacle,
+        vanished: en.vanished
       })),
-      chest: {
-        isOpen: chestRef.current.isOpen,
-        isCollected: chestRef.current.isCollected
-      }
+      chest: { isOpen: s.chest.isOpen, isCollected: s.chest.isCollected }
     };
-    historyRef.current.push(snap);
-    if (historyRef.current.length > 50) {
-      historyRef.current.shift();
-    }
+    historyRef.current = [...historyRef.current.slice(-30), snapshot];
   }, []);
 
-  // Initialize Room
-  const initRoom = useCallback((lvlIndex: number, retainLivesAndScore = true) => {
-    const lvl = LEVELS[lvlIndex] || LEVELS[0];
-    setCurrentLevelIndex(lvlIndex);
-    historyRef.current = [];
-
-    setGrid(lvl.grid.map(row => [...row]));
-
-    setHearts(
-      lvl.hearts.map((h, i) => ({
-        id: `heart_${i}`,
-        x: h.x,
-        y: h.y,
-        shotsGranted: h.shots,
-        collected: false
-      }))
-    );
-
-    setEmeralds(
-      lvl.emeralds.map((e, i) => ({
-        id: `emerald_${i}`,
-        x: e.x,
-        y: e.y
-      }))
-    );
-
-    setChest({
-      x: lvl.chest.x,
-      y: lvl.chest.y,
-      isOpen: false,
-      isCollected: false
-    });
-
-    setEnemies(
-      lvl.enemies.map((en, i) => ({
-        id: `enemy_${i}`,
-        type: en.type,
-        x: en.x,
-        y: en.y,
-        startX: en.x,
-        startY: en.y,
-        dir: en.dir || 'DOWN',
-        patrolMin: en.patrolMin,
-        patrolMax: en.patrolMax,
-        patrolAxis: en.patrolAxis,
-        isEgg: false,
-        isAwake: false,
-        isInWater: false,
-        isFlownAway: false
-      }))
-    );
-
-    setMagicShot(null);
-    setLaserBeam(null);
-
-    setPlayer(prev => ({
-      x: lvl.playerStart.x,
-      y: lvl.playerStart.y,
-      targetX: lvl.playerStart.x,
-      targetY: lvl.playerStart.y,
-      dir: lvl.playerStart.dir || 'UP',
-      isMoving: false,
-      moveProgress: 0,
-      shots: 0,
-      lives: retainLivesAndScore ? prev.lives : 5,
-      score: retainLivesAndScore ? prev.score : 0,
-      isDead: false,
-      isVictory: false,
-      animationFrame: 0
-    }));
-  }, []);
-
-  // Reset current room (suicide / retry puzzle)
-  const resetRoom = useCallback(() => {
-    sound.playDeath();
-    initRoom(currentLevelIndex, true);
-  }, [currentLevelIndex, initRoom]);
-
-  // Undo last push/move
   const undo = useCallback(() => {
-    if (historyRef.current.length === 0) return;
-    const snap = historyRef.current.pop()!;
+    const s = liveRef.current;
+    if (s.player.isDead || s.player.isVictory || historyRef.current.length === 0) return;
 
-    setPlayer(prev => ({
-      ...prev,
-      x: snap.player.x,
-      y: snap.player.y,
-      targetX: snap.player.x,
-      targetY: snap.player.y,
-      dir: snap.player.dir,
-      shots: snap.player.shots,
-      isMoving: false,
-      moveProgress: 0
-    }));
+    const prev = historyRef.current.pop()!;
+    sound.playSelect();
 
-    setHearts(prev =>
-      prev.map(h => {
-        const found = snap.hearts.find(sh => sh.id === h.id);
-        return found ? { ...h, collected: found.collected } : h;
-      })
-    );
+    s.grid = cloneGrid(prev.grid);
+    s.player.x = prev.player.x;
+    s.player.y = prev.player.y;
+    s.player.renderX = prev.player.x;
+    s.player.renderY = prev.player.y;
+    s.player.fromX = prev.player.x;
+    s.player.fromY = prev.player.y;
+    s.player.targetX = prev.player.x;
+    s.player.targetY = prev.player.y;
+    s.player.dir = prev.player.dir;
+    s.player.shots = prev.player.shots;
+    s.player.powerAvailable = prev.player.powerAvailable;
+    s.player.powerUsed = prev.player.powerUsed;
+    s.player.isMoving = false;
+    s.player.moveProgress = 1;
 
-    setEmeralds(prev =>
-      prev.map(e => {
-        const found = snap.emeralds.find(se => se.id === e.id);
-        return found ? { ...e, x: found.x, y: found.y } : e;
-      })
-    );
-
-    setEnemies(prev =>
-      prev.map(en => {
-        const found = snap.enemies.find(se => se.id === en.id);
-        return found
-          ? {
-              ...en,
-              x: found.x,
-              y: found.y,
-              dir: found.dir,
-              isEgg: found.isEgg,
-              eggTimer: found.eggTimer,
-              isInWater: found.isInWater,
-              isFlownAway: found.isFlownAway,
-              respawnTimer: found.respawnTimer
-            }
-          : en;
-      })
-    );
-
-    setChest({
-      x: chestRef.current.x,
-      y: chestRef.current.y,
-      isOpen: snap.chest.isOpen,
-      isCollected: snap.chest.isCollected
+    s.hearts.forEach(h => {
+      const match = prev.hearts.find(ph => ph.id === h.id);
+      if (match) h.collected = match.collected;
     });
 
-    sound.playSelect();
-  }, []);
+    s.emeralds.forEach(e => {
+      const match = prev.emeralds.find(pe => pe.id === e.id);
+      if (match) {
+        e.x = match.x;
+        e.y = match.y;
+        e.renderX = match.x;
+        e.renderY = match.y;
+      }
+    });
 
-  // Start new game
-  const startGame = useCallback((startFromLevel: number = 0) => {
-    sound.enableAudio();
-    const lvl = LEVELS[startFromLevel] || LEVELS[0];
-    sound.startBgm(lvl.theme);
-    initRoom(startFromLevel, false);
-    setScreen('PLAYING');
-  }, [initRoom]);
+    s.enemies.forEach(en => {
+      const match = prev.enemies.find(pen => pen.id === en.id);
+      if (match) {
+        en.x = match.x;
+        en.y = match.y;
+        en.renderX = match.x;
+        en.renderY = match.y;
+        en.dir = match.dir;
+        en.isEgg = match.isEgg;
+        en.eggTimer = match.eggTimer;
+        en.eggWobble = false;
+        en.isInWater = match.isInWater;
+        en.waterTimer = match.waterTimer;
+        en.isFlownAway = match.isFlownAway;
+        en.respawnTimer = match.respawnTimer;
+        en.isAwake = match.isAwake;
+        en.isSleepingObstacle = match.isSleepingObstacle;
+        en.isRolling = false;
+        en.vanished = match.vanished;
+      }
+    });
 
-  // Continue from highest unlocked level
-  const continueGame = useCallback(() => {
-    sound.enableAudio();
-    const lvlIdx = Math.min(unlockedLevel - 1, LEVELS.length - 1);
-    const lvl = LEVELS[lvlIdx] || LEVELS[0];
-    sound.startBgm(lvl.theme);
-    initRoom(lvlIdx, true);
-    setScreen('PLAYING');
-  }, [unlockedLevel, initRoom]);
+    s.chest.isOpen = prev.chest.isOpen;
+    s.chest.isCollected = prev.chest.isCollected;
+    s.magicShot = null;
+    s.fireballs = [];
+    s.laserBeam = null;
+    activePushRef.current = null;
+    bufferedDirRef.current = null;
+    syncHud();
+  }, [syncHud]);
 
-  // Player Death trigger
-  const triggerPlayerDeath = useCallback((reason: string) => {
-    if (playerRef.current.isDead) return;
+  // Trigger player death
+  const triggerDeath = useCallback((reason: string) => {
+    const s = liveRef.current;
+    if (s.player.isDead || s.player.isVictory) return;
+
     sound.playDeath();
-    setPlayer(prev => ({
-      ...prev,
-      isDead: true,
-      deathReason: reason
-    }));
+    s.player.isDead = true;
+    s.player.isMoving = false;
+    s.player.deathReason = reason;
+    bufferedDirRef.current = null;
+    activePushRef.current = null;
+    syncHud();
 
-    setTimeout(() => {
-      setPlayer(prev => {
-        const remainingLives = prev.lives - 1;
-        if (remainingLives <= 0) {
-          setScreen('GAME_OVER');
-          return { ...prev, lives: 0 };
-        } else {
-          // Restart room with 1 less life
-          initRoom(currentLevelRef.current.id - 1, true);
-          return { ...prev, lives: remainingLives, isDead: false };
-        }
-      });
-    }, 1200);
-  }, [initRoom]);
+    clearPendingTimeout();
+    pendingTimeoutRef.current = window.setTimeout(() => {
+      const nextLives = liveRef.current.player.lives - 1;
+      if (nextLives <= 0) {
+        sound.stopBgm();
+        setScreen('GAME_OVER');
+      } else {
+        loadLevel(levelIdxRef.current, nextLives, liveRef.current.player.score);
+      }
+    }, 1250);
+  }, [clearPendingTimeout, loadLevel, syncHud]);
 
-  // Check Line of Sight between two coordinates
-  const isLineOfSightClear = useCallback((x1: number, y1: number, x2: number, y2: number): boolean => {
-    if (x1 !== x2 && y1 !== y2) return false;
+  // Trigger room clear victory
+  const triggerVictory = useCallback(() => {
+    const s = liveRef.current;
+    if (s.player.isVictory || s.player.isDead) return;
 
-    const dx = Math.sign(x2 - x1);
-    const dy = Math.sign(y2 - y1);
+    sound.playStageClear();
+    const newScore = s.player.score + 500;
+    s.player.score = newScore;
+    s.player.isVictory = true;
+    s.player.isMoving = false;
+    bufferedDirRef.current = null;
+    activePushRef.current = null;
+    syncHud();
 
-    let cx = x1 + dx;
-    let cy = y1 + dy;
+    const nextIdx = levelIdxRef.current + 1;
+    saveProgress(nextIdx, nextIdx, newScore);
 
-    while (cx !== x2 || cy !== y2) {
-      // Wall / Tree / Rock block line of sight
-      if (cx < 0 || cx > 10 || cy < 0 || cy > 10) return false;
-      const tile = gridRef.current[cy]?.[cx];
-      if (tile === 'WALL' || tile === 'TREE' || tile === 'ROCK') return false;
+    clearPendingTimeout();
+    pendingTimeoutRef.current = window.setTimeout(() => {
+      if (nextIdx >= LEVELS.length) {
+        sound.stopBgm();
+        setScreen('ALL_CLEAR');
+      } else {
+        loadLevel(nextIdx, s.player.lives, newScore);
+      }
+    }, 1500);
+  }, [clearPendingTimeout, loadLevel, saveProgress, syncHud]);
 
-      // Emerald blocks block line of sight
-      if (emeraldsRef.current.some(e => e.x === cx && e.y === cy)) return false;
-
-      // Eggs block line of sight
-      if (enemiesRef.current.some(en => en.isEgg && !en.isFlownAway && en.x === cx && en.y === cy)) return false;
-
-      cx += dx;
-      cy += dy;
+  // Helper: authentic Lolo line-of-sight blocker check
+  // ONLY Walls, Rocks, Emerald Blocks, Land Eggs, and active/sleeping Enemies block beams & shots!
+  // Trees, Grass, Sand, Water, Lava, Bridges, Arrows, Hearts, Chest do NOT block beams/shots!
+  const isSightBlocked = (s: LiveRenderState, x: number, y: number, ignoreEnemyId?: string): boolean => {
+    if (x < 0 || x >= 11 || y < 0 || y >= 11) return true;
+    const tile = s.grid[y][x];
+    if (tile === 'WALL' || tile === 'ROCK') return true;
+    if (s.emeralds.some(e => e.x === x && e.y === y)) return true;
+    if (
+      s.enemies.some(
+        en =>
+          en.id !== ignoreEnemyId &&
+          !en.isFlownAway &&
+          !en.vanished &&
+          !en.isInWater &&
+          en.x === x &&
+          en.y === y
+      )
+    ) {
+      return true;
     }
+    return false;
+  };
+
+  // Helper: check if a tile is occupied by any entity (for spawn-blocking & pushes)
+  const isTileOccupiedByEntity = (s: LiveRenderState, x: number, y: number, ignoreEnemyId?: string): boolean => {
+    if (s.player.x === x && s.player.y === y) return true;
+    if (s.chest.x === x && s.chest.y === y) return true;
+    if (s.emeralds.some(e => e.x === x && e.y === y)) return true;
+    if (s.hearts.some(h => !h.collected && h.x === x && h.y === y)) return true;
+    if (
+      s.enemies.some(
+        en => en.id !== ignoreEnemyId && !en.isFlownAway && !en.vanished && en.x === x && en.y === y
+      )
+    ) {
+      return true;
+    }
+    return false;
+  };
+
+  // Helper: can an enemy step onto (x, y)?
+  const canEnemyStepTo = (s: LiveRenderState, en: Enemy, x: number, y: number, allowPlayerTile: boolean): boolean => {
+    if (x < 0 || x >= 11 || y < 0 || y >= 11) return false;
+    const tile = s.grid[y][x];
+    // Enemies cannot walk on WALL, ROCK, TREE, WATER, LAVA, or GRASS sanctuary!
+    if (tile === 'WALL' || tile === 'ROCK' || tile === 'TREE' || tile === 'WATER' || tile === 'LAVA' || tile === 'GRASS') {
+      return false;
+    }
+    if (s.chest.x === x && s.chest.y === y) return false;
+    if (s.emeralds.some(e => e.x === x && e.y === y)) return false;
+    if (s.hearts.some(h => !h.collected && h.x === x && h.y === y)) return false;
+    if (
+      s.enemies.some(
+        other => other.id !== en.id && !other.isFlownAway && !other.vanished && other.x === x && other.y === y
+      )
+    ) {
+      return false;
+    }
+    if (!allowPlayerTile && s.player.x === x && s.player.y === y) return false;
+    return true;
+  };
+
+  // Helper: can a pushed block or egg land on (x, y)?
+  const canPushTarget = (s: LiveRenderState, x: number, y: number, dir: Direction, isEgg: boolean): boolean => {
+    if (x < 0 || x >= 11 || y < 0 || y >= 11) return false;
+    const tile = s.grid[y][x];
+    if (tile === 'WALL' || tile === 'ROCK' || tile === 'TREE' || tile === 'LAVA') return false;
+    if (tile === 'WATER' && !isEgg) return false;
+    if (isArrowBlocking(tile, dir)) return false;
+
+    // Cannot push onto chest, uncollected heart, another emerald, or any enemy/raft
+    if (s.chest.x === x && s.chest.y === y) return false;
+    if (s.hearts.some(h => !h.collected && h.x === x && h.y === y)) return false;
+    if (s.emeralds.some(e => e.x === x && e.y === y)) return false;
+    if (s.enemies.some(en => !en.isFlownAway && !en.vanished && en.x === x && en.y === y)) return false;
 
     return true;
-  }, []);
+  };
 
-  // Shoot Magic
-  const shootMagic = useCallback(() => {
-    if (screenRef.current !== 'PLAYING') return;
-    const p = playerRef.current;
-    if (p.shots <= 0 || p.isDead || p.isVictory || magicShotRef.current?.active) return;
+  // Check interactions when Lolo arrives at (x, y)
+  const checkTileInteractions = useCallback((nx: number, ny: number) => {
+    const s = liveRef.current;
+    let hudDirty = false;
 
-    sound.playShoot();
-    setPlayer(prev => ({ ...prev, shots: prev.shots - 1 }));
-
-    setMagicShot({
-      x: p.x,
-      y: p.y,
-      dir: p.dir,
-      active: true
-    });
-  }, []);
-
-  // Move Player Intent
-  const movePlayer = useCallback((dir: Direction) => {
-    if (screenRef.current !== 'PLAYING') return;
-    const now = performance.now();
-    if (now - lastPlayerMoveTimeRef.current < 120) return;
-    lastPlayerMoveTimeRef.current = now;
-
-    const p = playerRef.current;
-    if (p.isMoving || p.isDead || p.isVictory) return;
-
-    let dx = 0;
-    let dy = 0;
-    if (dir === 'UP') dy = -1;
-    else if (dir === 'DOWN') dy = 1;
-    else if (dir === 'LEFT') dx = -1;
-    else if (dir === 'RIGHT') dx = 1;
-
-    const curX = p.x;
-    const curY = p.y;
-    const nextX = curX + dx;
-    const nextY = curY + dy;
-
-    // Turn facing direction immediately
-    if (p.dir !== dir) {
-      setPlayer(prev => ({ ...prev, dir }));
-    }
-
-    // Check One-Way Arrow Tile Restrictions
-    const curTile = gridRef.current[curY]?.[curX];
-    if (curTile === 'ARROW_UP' && dir !== 'UP') return;
-    if (curTile === 'ARROW_DOWN' && dir !== 'DOWN') return;
-    if (curTile === 'ARROW_LEFT' && dir !== 'LEFT') return;
-    if (curTile === 'ARROW_RIGHT' && dir !== 'RIGHT') return;
-
-    // Check bounds or exit door
-    if (nextY === -1 && nextX === 5) {
-      // Trying to enter exit door!
-      if (chestRef.current.isCollected) {
-        // LEVEL VICTORY!
-        sound.playStageClear();
-        setPlayer(prev => ({ ...prev, isVictory: true }));
-
-        const nextLvlIndex = currentLevelRef.current.id; // next level id
-        saveProgress(nextLvlIndex + 1, p.score + 500);
-
-        setTimeout(() => {
-          if (nextLvlIndex >= LEVELS.length) {
-            setScreen('ALL_CLEAR');
-          } else {
-            initRoom(nextLvlIndex, true);
-          }
-        }, 1200);
-        return;
-      } else {
-        return; // Door is locked
+    // 1. Collect Heart Framer
+    const heart = s.hearts.find(h => !h.collected && h.x === nx && h.y === ny);
+    if (heart) {
+      heart.collected = true;
+      sound.playHeart();
+      s.player.score += 100;
+      if (heart.shotsGranted > 0) {
+        s.player.shots += heart.shotsGranted;
       }
-    }
 
-    if (nextX < 0 || nextX > 10 || nextY < 0 || nextY > 10) return;
+      const collectedCount = s.hearts.filter(h => h.collected).length;
 
-    const nextTile = gridRef.current[nextY][nextX];
-
-    // Solid terrain
-    if (nextTile === 'WALL' || nextTile === 'TREE' || nextTile === 'ROCK' || nextTile === 'LAVA') {
-      return;
-    }
-
-    // Closed Chest
-    if (chestRef.current.x === nextX && chestRef.current.y === nextY && !chestRef.current.isOpen) {
-      return;
-    }
-
-    // Check for Emerald Framer at target tile
-    const emeraldIndex = emeraldsRef.current.findIndex(e => e.x === nextX && e.y === nextY);
-    if (emeraldIndex !== -1) {
-      const blockTargetX = nextX + dx;
-      const blockTargetY = nextY + dy;
-
-      if (blockTargetX < 0 || blockTargetX > 10 || blockTargetY < 0 || blockTargetY > 10) return;
-
-      const blockTargetTile = gridRef.current[blockTargetY][blockTargetX];
+      // Unlock Special Power if threshold reached
       if (
-        blockTargetTile === 'WALL' ||
-        blockTargetTile === 'TREE' ||
-        blockTargetTile === 'ROCK' ||
-        blockTargetTile === 'WATER' ||
-        blockTargetTile === 'LAVA'
+        s.player.powerType &&
+        !s.player.powerUsed &&
+        !s.player.powerAvailable &&
+        collectedCount >= s.player.powerHeartsNeeded
+      ) {
+        s.player.powerAvailable = true;
+        sound.playDoorOpen();
+      }
+
+      // If all hearts collected -> Open Chest & Wake Golg + Skull!
+      if (collectedCount === s.hearts.length) {
+        s.chest.isOpen = true;
+        sound.playChestOpen();
+        s.enemies.forEach(en => {
+          if ((en.type === 'GOLG' || en.type === 'SKULL') && !en.vanished) {
+            en.isAwake = true;
+            en.lastMoveTime = performance.now() + 260;
+            en.fireCooldown = performance.now() + 220;
+          }
+        });
+      }
+      hudDirty = true;
+    }
+
+    // 2. Collect Open Chest Jewel -> Clear ALL enemies & Unlock Exit Door!
+    if (s.chest.x === nx && s.chest.y === ny && s.chest.isOpen && !s.chest.isCollected) {
+      s.chest.isCollected = true;
+      sound.playDoorOpen();
+      s.player.score += 250;
+
+      // Authentic Lolo 1-3 rule: grabbing the Jewel vanishes ALL enemies and fireballs!
+      s.enemies.forEach(en => {
+        en.vanished = true;
+        en.isEgg = false;
+        en.isInWater = false;
+      });
+      s.fireballs = [];
+      s.laserBeam = null;
+      hudDirty = true;
+    }
+
+    if (hudDirty) syncHud();
+  }, [syncHud]);
+
+  // Execute a discrete grid move (with smooth visual interpolation)
+  const executeStep = useCallback((dir: Direction) => {
+    const s = liveRef.current;
+    if (screenRef.current !== 'PLAYING' || s.player.isDead || s.player.isVictory) return;
+
+    const { dx, dy } = DIR_DELTA[dir];
+    const px = s.player.x;
+    const py = s.player.y;
+    const nx = px + dx;
+    const ny = py + dy;
+
+    // Always update facing direction immediately (allows turning in place to aim magic/powers!)
+    s.player.dir = dir;
+
+    // 1. Check Exit Door victory (exit is at top center x=5, y=-1)
+    if (nx === 5 && ny === -1 && s.chest.isCollected) {
+      s.player.fromX = px;
+      s.player.fromY = py;
+      s.player.x = 5;
+      s.player.y = -0.6;
+      s.player.renderX = 5;
+      s.player.renderY = -0.35;
+      triggerVictory();
+      return;
+    }
+
+    // 2. Perimeter bounds
+    if (nx < 0 || nx >= 11 || ny < 0 || ny >= 11) {
+      return;
+    }
+
+    // 3. One-way arrow check on CURRENT tile (leaving) and TARGET tile (entering)
+    const currTile = s.grid[py][px];
+    const destTile = s.grid[ny][nx];
+    if (isArrowBlocking(currTile, dir) || isArrowBlocking(destTile, dir)) {
+      return;
+    }
+
+    // 4. Solid static obstacles
+    if (destTile === 'WALL' || destTile === 'ROCK' || destTile === 'TREE' || destTile === 'LAVA') {
+      return;
+    }
+
+    // 5. Closed Chest is solid; Open/Collected Chest is walkable!
+    if (s.chest.x === nx && s.chest.y === ny && !s.chest.isOpen) {
+      return;
+    }
+
+    // 6. Check floating Egg Raft on Water FIRST (fixes the broken Level 3 raft bug!)
+    const waterRaft = s.enemies.find(
+      en => !en.isFlownAway && !en.vanished && en.isEgg && en.isInWater && en.x === nx && en.y === ny
+    );
+    if (destTile === 'WATER') {
+      if (!waterRaft) {
+        return; // Cannot walk into open water without an Egg Raft!
+      }
+      // Step smoothly onto the Egg Raft!
+      pushHistory();
+      sound.playStep();
+      s.player.fromX = px;
+      s.player.fromY = py;
+      s.player.x = nx;
+      s.player.y = ny;
+      s.player.targetX = nx;
+      s.player.targetY = ny;
+      s.player.isMoving = true;
+      s.player.moveProgress = 0;
+      s.player.moveDuration = 135;
+      activePushRef.current = null;
+      return;
+    }
+
+    // 7. Pushable Emerald Framer block
+    const emerald = s.emeralds.find(e => e.x === nx && e.y === ny);
+    if (emerald) {
+      const bx = nx + dx;
+      const by = ny + dy;
+      if (!canPushTarget(s, bx, by, dir, false)) {
+        return;
+      }
+      pushHistory();
+      sound.playPush();
+      const oldEx = emerald.x;
+      const oldEy = emerald.y;
+      emerald.x = bx;
+      emerald.y = by;
+      emerald.renderX = oldEx;
+      emerald.renderY = oldEy;
+
+      activePushRef.current = {
+        kind: 'EMERALD',
+        id: emerald.id,
+        fromX: oldEx,
+        fromY: oldEy,
+        toX: bx,
+        toY: by
+      };
+
+      s.player.fromX = px;
+      s.player.fromY = py;
+      s.player.x = nx;
+      s.player.y = ny;
+      s.player.targetX = nx;
+      s.player.targetY = ny;
+      s.player.isMoving = true;
+      s.player.moveProgress = 0;
+      s.player.moveDuration = currTile === 'SAND' || destTile === 'SAND' ? 235 : 145;
+      checkTileInteractions(nx, ny);
+      return;
+    }
+
+    // 8. Enemy collision / Pushable Land Egg / Sleeping Leeper
+    const enemy = s.enemies.find(
+      en => !en.isFlownAway && !en.vanished && !en.isInWater && en.x === nx && en.y === ny
+    );
+    if (enemy) {
+      if (enemy.isEgg) {
+        // Push Egg on land (or push into WATER to create a floating raft!)
+        const bx = nx + dx;
+        const by = ny + dy;
+        if (!canPushTarget(s, bx, by, dir, true)) {
+          return;
+        }
+        pushHistory();
+        const pushIntoWater = s.grid[by][bx] === 'WATER';
+        if (pushIntoWater) {
+          sound.playEggSplash();
+          enemy.isInWater = true;
+          enemy.waterTimer = 9000; // 9 seconds floating raft
+          enemy.eggTimer = undefined;
+          enemy.eggWobble = false;
+        } else {
+          sound.playPush();
+        }
+
+        const oldEx = enemy.x;
+        const oldEy = enemy.y;
+        enemy.x = bx;
+        enemy.y = by;
+        enemy.renderX = oldEx;
+        enemy.renderY = oldEy;
+
+        activePushRef.current = {
+          kind: 'EGG',
+          id: enemy.id,
+          fromX: oldEx,
+          fromY: oldEy,
+          toX: bx,
+          toY: by
+        };
+
+        s.player.fromX = px;
+        s.player.fromY = py;
+        s.player.x = nx;
+        s.player.y = ny;
+        s.player.targetX = nx;
+        s.player.targetY = ny;
+        s.player.isMoving = true;
+        s.player.moveProgress = 0;
+        s.player.moveDuration = currTile === 'SAND' || destTile === 'SAND' ? 235 : 145;
+        checkTileInteractions(nx, ny);
+        return;
+      }
+
+      // Sleeping Leeper acts as an immovable solid wall!
+      if (enemy.isSleepingObstacle) {
+        return;
+      }
+
+      // Awake Leeper: touching Lolo makes Leeper fall asleep permanently right where it stands!
+      if (enemy.type === 'LEEPER') {
+        enemy.isSleepingObstacle = true;
+        sound.playEggHit();
+        return;
+      }
+
+      // Harmless enemies (Snakey, Rocky, sleeping Golg, sleeping Skull) simply block Lolo
+      if (
+        enemy.type === 'SNAKEY' ||
+        enemy.type === 'ROCKY' ||
+        (enemy.type === 'GOLG' && !enemy.isAwake) ||
+        (enemy.type === 'SKULL' && !enemy.isAwake) ||
+        enemy.type === 'MEDUSA' ||
+        enemy.type === 'DON_MEDUSA'
       ) {
         return;
       }
 
-      // Check if block target is occupied by another block, chest, or enemy
-      if (emeraldsRef.current.some(e => e.x === blockTargetX && e.y === blockTargetY)) return;
-      if (chestRef.current.x === blockTargetX && chestRef.current.y === blockTargetY) return;
-      if (enemiesRef.current.some(en => !en.isFlownAway && en.x === blockTargetX && en.y === blockTargetY)) return;
-
-      // Valid push! Save snapshot
-      pushHistorySnapshot();
-      sound.playPush();
-
-      setEmeralds(prev => {
-        const copy = [...prev];
-        copy[emeraldIndex] = { ...copy[emeraldIndex], x: blockTargetX, y: blockTargetY };
-        return copy;
-      });
-
-      // Move player into the vacated tile
-      setPlayer(prev => ({
-        ...prev,
-        x: nextX,
-        y: nextY,
-        targetX: nextX,
-        targetY: nextY,
-        dir
-      }));
+      // Walking directly into active Alma or awake Skull kills Lolo
+      triggerDeath(`Você esbarrou em ${enemy.type}!`);
       return;
     }
 
-    // Check for Enemy at target tile
-    const enemyIndex = enemiesRef.current.findIndex(en => !en.isFlownAway && en.x === nextX && en.y === nextY);
-    if (enemyIndex !== -1) {
-      const en = enemiesRef.current[enemyIndex];
-
-      if (en.isEgg) {
-        const eggTargetX = nextX + dx;
-        const eggTargetY = nextY + dy;
-
-        if (eggTargetX < 0 || eggTargetX > 10 || eggTargetY < 0 || eggTargetY > 10) return;
-
-        const eggTargetTile = gridRef.current[eggTargetY][eggTargetX];
-
-        if (eggTargetTile === 'WATER') {
-          // Push egg into water to become a raft!
-          pushHistorySnapshot();
-          sound.playEggSplash();
-
-          setEnemies(prev => {
-            const copy = [...prev];
-            copy[enemyIndex] = {
-              ...copy[enemyIndex],
-              x: eggTargetX,
-              y: eggTargetY,
-              isInWater: true,
-              waterTimer: 30
-            };
-            return copy;
-          });
-
-          setPlayer(prev => ({
-            ...prev,
-            x: nextX,
-            y: nextY,
-            targetX: nextX,
-            targetY: nextY,
-            dir
-          }));
-          return;
-        } else if (
-          eggTargetTile === 'EMPTY' ||
-          eggTargetTile === 'BRIDGE_H' ||
-          eggTargetTile === 'BRIDGE_V' ||
-          eggTargetTile === 'ARROW_UP' ||
-          eggTargetTile === 'ARROW_DOWN' ||
-          eggTargetTile === 'ARROW_LEFT' ||
-          eggTargetTile === 'ARROW_RIGHT'
-        ) {
-          // Push egg on land
-          if (emeraldsRef.current.some(e => e.x === eggTargetX && e.y === eggTargetY)) return;
-          if (chestRef.current.x === eggTargetX && chestRef.current.y === eggTargetY) return;
-          if (enemiesRef.current.some(other => !other.isFlownAway && other.x === eggTargetX && other.y === eggTargetY)) return;
-
-          pushHistorySnapshot();
-          sound.playPush();
-
-          setEnemies(prev => {
-            const copy = [...prev];
-            copy[enemyIndex] = { ...copy[enemyIndex], x: eggTargetX, y: eggTargetY };
-            return copy;
-          });
-
-          setPlayer(prev => ({
-            ...prev,
-            x: nextX,
-            y: nextY,
-            targetX: nextX,
-            targetY: nextY,
-            dir
-          }));
-          return;
-        } else {
-          return; // Blocked by wall, rock, etc.
-        }
-      } else {
-        // Touching non-egg enemy
-        if (en.type === 'SNAKEY' || (!en.isAwake && (en.type === 'GOLG' || en.type === 'SKULL'))) {
-          // Harmless solid enemy
-          return;
-        } else {
-          // Fatal contact with awake enemy!
-          triggerPlayerDeath(`Tocado por ${en.type}!`);
-          return;
-        }
-      }
-    }
-
-    // Check Water (fatal unless egg raft is there)
-    if (nextTile === 'WATER') {
-      const hasEggRaft = enemiesRef.current.some(en => en.isInWater && en.x === nextX && en.y === nextY);
-      if (!hasEggRaft) {
-        return; // Can't walk on water
-      }
-    }
-
-    // Step into tile!
-    pushHistorySnapshot();
+    // 9. Normal unobstructed tile move!
+    pushHistory();
     sound.playStep();
+    s.player.fromX = px;
+    s.player.fromY = py;
+    s.player.x = nx;
+    s.player.y = ny;
+    s.player.targetX = nx;
+    s.player.targetY = ny;
+    s.player.isMoving = true;
+    s.player.moveProgress = 0;
+    s.player.moveDuration = currTile === 'SAND' || destTile === 'SAND' ? 240 : 125;
+    activePushRef.current = null;
 
-    setPlayer(prev => ({
-      ...prev,
-      x: nextX,
-      y: nextY,
-      targetX: nextX,
-      targetY: nextY,
-      dir
-    }));
+    checkTileInteractions(nx, ny);
+  }, [checkTileInteractions, pushHistory, triggerDeath, triggerVictory]);
 
-    // Check Open Jewel Chest Collection
-    if (chestRef.current.isOpen && !chestRef.current.isCollected && chestRef.current.x === nextX && chestRef.current.y === nextY) {
+  // Public move handler (handles single-step throttle + crisp input buffering)
+  const movePlayer = useCallback((dir: Direction) => {
+    const s = liveRef.current;
+    if (screenRef.current !== 'PLAYING' || s.player.isDead || s.player.isVictory) return;
+
+    const now = performance.now();
+    // If mid-step, allow buffering 1 upcoming direction only in the second half of the move
+    // so accidental double-taps never skip two tiles, while deliberate holds feel silky smooth!
+    if (s.player.isMoving) {
+      if (s.player.moveProgress >= 0.55) {
+        bufferedDirRef.current = dir;
+      }
+      return;
+    }
+
+    if (now - lastMoveRequestRef.current < 95) return;
+    lastMoveRequestRef.current = now;
+
+    executeStep(dir);
+  }, [executeStep]);
+
+  // Shoot Magic Shot (A / Z / Space)
+  const shootMagic = useCallback(() => {
+    const s = liveRef.current;
+    if (screenRef.current !== 'PLAYING' || s.player.isDead || s.player.isVictory) return;
+    if (s.magicShot && s.magicShot.active) return;
+    if (s.player.shots <= 0) return;
+
+    pushHistory();
+    sound.playShoot();
+    s.player.shots -= 1;
+    s.magicShot = {
+      x: s.player.renderX,
+      y: s.player.renderY,
+      dir: s.player.dir,
+      active: true
+    };
+    syncHud();
+  }, [pushHistory, syncHud]);
+
+  // Activate Room Special Power (C key or HUD / Mobile Power button)
+  const useSpecialPower = useCallback(() => {
+    const s = liveRef.current;
+    if (screenRef.current !== 'PLAYING' || s.player.isDead || s.player.isVictory) return;
+    if (!s.player.powerType || !s.player.powerAvailable || s.player.powerUsed) return;
+
+    const { dx, dy } = DIR_DELTA[s.player.dir];
+    const tx = s.player.x + dx;
+    const ty = s.player.y + dy;
+    if (tx < 0 || tx >= 11 || ty < 0 || ty >= 11) return;
+
+    const targetTile = s.grid[ty][tx];
+
+    if (s.player.powerType === 'HAMMER') {
+      if (targetTile !== 'ROCK') return;
+      pushHistory();
+      s.grid[ty][tx] = 'EMPTY';
+      s.player.powerUsed = true;
+      s.player.powerAvailable = false;
+      sound.playEggLaunch();
+      syncHud();
+      return;
+    }
+
+    if (s.player.powerType === 'BRIDGE') {
+      if (targetTile !== 'WATER' && targetTile !== 'LAVA') return;
+      // Don't overwrite an egg raft
+      if (s.enemies.some(en => !en.vanished && !en.isFlownAway && en.x === tx && en.y === ty)) return;
+      pushHistory();
+      s.grid[ty][tx] = s.player.dir === 'LEFT' || s.player.dir === 'RIGHT' ? 'BRIDGE_H' : 'BRIDGE_V';
+      s.player.powerUsed = true;
+      s.player.powerAvailable = false;
       sound.playChestOpen();
+      syncHud();
+      return;
+    }
+
+    if (s.player.powerType === 'ARROW_ROTATE') {
+      if (
+        targetTile !== 'ARROW_UP' &&
+        targetTile !== 'ARROW_DOWN' &&
+        targetTile !== 'ARROW_LEFT' &&
+        targetTile !== 'ARROW_RIGHT'
+      ) {
+        return;
+      }
+      pushHistory();
+      s.grid[ty][tx] = rotateArrowClockwise(targetTile);
+      s.player.powerUsed = true;
+      s.player.powerAvailable = false;
       sound.playDoorOpen();
-      setChest(prev => ({ ...prev, isCollected: true }));
-      setPlayer(prev => ({ ...prev, score: prev.score + 1000 }));
+      syncHud();
     }
+  }, [pushHistory, syncHud]);
 
-    // Check Heart Collection
-    const heartIdx = heartsRef.current.findIndex(h => !h.collected && h.x === nextX && h.y === nextY);
-    if (heartIdx !== -1) {
-      const h = heartsRef.current[heartIdx];
-      sound.playHeart();
+  const resetRoom = useCallback(() => {
+    if (screenRef.current !== 'PLAYING' && screenRef.current !== 'PAUSED') return;
+    sound.playSelect();
+    setScreen('PLAYING');
+    loadLevel(levelIdxRef.current, liveRef.current.player.lives, liveRef.current.player.score);
+  }, [loadLevel]);
 
-      setHearts(prev => {
-        const copy = [...prev];
-        copy[heartIdx] = { ...copy[heartIdx], collected: true };
+  const startGame = useCallback((startIndex: number = 0) => {
+    sound.enableAudio();
+    sound.playSelect();
+    loadLevel(startIndex, 5, 0);
+    setScreen('PLAYING');
+  }, [loadLevel]);
 
-        const allCollected = copy.every(heart => heart.collected);
-        if (allCollected) {
-          // Open Chest & Wake Golgs/Skulls!
-          sound.playChestOpen();
-          setChest(c => ({ ...c, isOpen: true }));
-          setEnemies(ens =>
-            ens.map(enemy => ({
-              ...enemy,
-              isAwake: true
-            }))
-          );
-        }
-        return copy;
-      });
+  const continueGame = useCallback(() => {
+    sound.enableAudio();
+    sound.playSelect();
+    loadLevel(unlockedLevelRef.current, 5, 0);
+    setScreen('PLAYING');
+  }, [loadLevel]);
 
-      setPlayer(prev => ({
-        ...prev,
-        score: prev.score + 100,
-        shots: prev.shots + h.shotsGranted
-      }));
-    }
-  }, [pushHistorySnapshot, triggerPlayerDeath, saveProgress, initRoom]);
-
-  // Main 60fps Simulation Loop (Enemy AI, Projectiles, Line of Sight)
+  // --- MAIN 60FPS DETERMINISTIC SIMULATION LOOP ---
   useEffect(() => {
-    let animId: number;
+    let rafId: number;
     let lastTime = performance.now();
 
-    const loop = (currentTime: number) => {
-      const dt = Math.min((currentTime - lastTime) / 1000, 0.05);
-      lastTime = currentTime;
+    const tick = (now: number) => {
+      const dtMs = Math.min(now - lastTime, 50);
+      const dtSec = dtMs / 1000;
+      lastTime = now;
 
       if (screenRef.current === 'PLAYING') {
-        const p = playerRef.current;
+        const s = liveRef.current;
 
-        // 1. Magic Projectile Update
-        if (magicShotRef.current && magicShotRef.current.active) {
-          const shot = magicShotRef.current;
-          let sx = shot.x;
-          let sy = shot.y;
-
-          if (shot.dir === 'UP') sy -= 12 * dt;
-          else if (shot.dir === 'DOWN') sy += 12 * dt;
-          else if (shot.dir === 'LEFT') sx -= 12 * dt;
-          else if (shot.dir === 'RIGHT') sx += 12 * dt;
-
-          // Check tile collision
-          const tileX = Math.round(sx);
-          const tileY = Math.round(sy);
-
-          let hit = false;
-
-          if (tileX < 0 || tileX > 10 || tileY < 0 || tileY > 10) {
-            hit = true;
-          } else {
-            const tile = gridRef.current[tileY]?.[tileX];
-            if (tile === 'WALL' || tile === 'ROCK' || tile === 'TREE') {
-              hit = true;
-            }
-          }
-
-          // Check hit against Emerald Framer
-          if (emeraldsRef.current.some(e => Math.abs(e.x - sx) < 0.6 && Math.abs(e.y - sy) < 0.6)) {
-            hit = true;
-          }
-
-          // Check hit against Enemy
-          const enemyHitIndex = enemiesRef.current.findIndex(
-            en => !en.isFlownAway && Math.abs(en.x - sx) < 0.6 && Math.abs(en.y - sy) < 0.6
-          );
-
-          if (enemyHitIndex !== -1) {
-            hit = true;
-            const enemy = enemiesRef.current[enemyHitIndex];
-
-            if (!enemy.isEgg) {
-              // 1st Shot: Turn into Egg!
-              sound.playEggHit();
-              setEnemies(prev => {
-                const copy = [...prev];
-                copy[enemyHitIndex] = {
-                  ...copy[enemyHitIndex],
-                  isEgg: true,
-                  eggTimer: 15,
-                  eggWobble: false
-                };
-                return copy;
-              });
-            } else {
-              // 2nd Shot: Blast Egg offscreen!
-              sound.playEggLaunch();
-              setEnemies(prev => {
-                const copy = [...prev];
-                copy[enemyHitIndex] = {
-                  ...copy[enemyHitIndex],
-                  isFlownAway: true,
-                  respawnTimer: 12
-                };
-                return copy;
-              });
-            }
-          }
-
-          if (hit) {
-            setMagicShot(null);
-          } else {
-            setMagicShot({ ...shot, x: sx, y: sy });
+        // 1. Update Laser Beam decay
+        if (s.laserBeam && s.laserBeam.active) {
+          s.laserBeam.timer -= dtMs;
+          if (s.laserBeam.timer <= 0) {
+            s.laserBeam = null;
           }
         }
 
-        // 2. Enemy Timers & AI Update
-        setEnemies(prev =>
-          prev.map(en => {
-            let updated = { ...en };
+        if (!s.player.isDead && !s.player.isVictory) {
+          // 2. Smooth Player & Pushed Block/Egg Interpolation
+          if (s.player.isMoving) {
+            s.player.moveProgress = Math.min(1, s.player.moveProgress + dtMs / s.player.moveDuration);
+            const t = s.player.moveProgress;
+            // Subtle ease-out for crisp tactile movement
+            const ease = t < 1 ? 1 - Math.pow(1 - t, 2) : 1;
+            s.player.renderX = s.player.fromX + (s.player.targetX - s.player.fromX) * ease;
+            s.player.renderY = s.player.fromY + (s.player.targetY - s.player.fromY) * ease;
 
-            // Egg timer countdown
-            if (updated.isEgg && !updated.isInWater && !updated.isFlownAway) {
-              const timer = (updated.eggTimer || 15) - dt;
-              if (timer <= 0) {
-                // Hatch back!
-                sound.playEggHit();
-                updated.isEgg = false;
-                updated.eggWobble = false;
-              } else {
-                updated.eggTimer = timer;
-                updated.eggWobble = timer < 3.5;
-              }
-            }
-
-            // Flown away respawn timer
-            if (updated.isFlownAway) {
-              const rTimer = (updated.respawnTimer || 12) - dt;
-              if (rTimer <= 0) {
-                // Respawn at original starting point
-                updated.isFlownAway = false;
-                updated.isEgg = false;
-                updated.x = updated.startX;
-                updated.y = updated.startY;
-              } else {
-                updated.respawnTimer = rTimer;
-              }
-            }
-
-            // DON_MEDUSA Patrol Movement
-            if (updated.type === 'DON_MEDUSA' && !updated.isEgg && !updated.isFlownAway) {
-              const min = updated.patrolMin ?? 1;
-              const max = updated.patrolMax ?? 9;
-              const speed = 1.6;
-
-              if (updated.dir === 'RIGHT') {
-                updated.x += speed * dt;
-                if (updated.x >= max) {
-                  updated.x = max;
-                  updated.dir = 'LEFT';
+            if (activePushRef.current) {
+              const ap = activePushRef.current;
+              const rx = ap.fromX + (ap.toX - ap.fromX) * ease;
+              const ry = ap.fromY + (ap.toY - ap.fromY) * ease;
+              if (ap.kind === 'EMERALD') {
+                const em = s.emeralds.find(e => e.id === ap.id);
+                if (em) {
+                  em.renderX = rx;
+                  em.renderY = ry;
                 }
               } else {
-                updated.x -= speed * dt;
-                if (updated.x <= min) {
-                  updated.x = min;
-                  updated.dir = 'RIGHT';
+                const en = s.enemies.find(e => e.id === ap.id);
+                if (en) {
+                  en.renderX = rx;
+                  en.renderY = ry;
                 }
               }
             }
 
-            // ALMA Patrol / Roll AI
-            if (updated.type === 'ALMA' && !updated.isEgg && !updated.isFlownAway) {
-              const min = updated.patrolMin ?? 1;
-              const max = updated.patrolMax ?? 9;
-              const speed = updated.isRolling ? 3.5 : 1.2;
-
-              if (updated.dir === 'RIGHT') {
-                updated.x += speed * dt;
-                if (updated.x >= max) {
-                  updated.x = max;
-                  updated.dir = 'LEFT';
-                }
-              } else {
-                updated.x -= speed * dt;
-                if (updated.x <= min) {
-                  updated.x = min;
-                  updated.dir = 'RIGHT';
-                }
-              }
-
-              // Alma rolling check if aligned with player
-              if (Math.round(updated.y) === p.y) {
-                if (isLineOfSightClear(Math.round(updated.x), Math.round(updated.y), p.x, p.y)) {
-                  updated.isRolling = true;
-                  updated.dir = p.x > updated.x ? 'RIGHT' : 'LEFT';
-                }
-              }
-            }
-
-            // SKULL Chase AI (when awake)
-            if (updated.type === 'SKULL' && updated.isAwake && !updated.isEgg && !updated.isFlownAway) {
-              const now = currentTime;
-              if (!updated.lastMoveTime || now - updated.lastMoveTime > 450) {
-                updated.lastMoveTime = now;
-                const diffX = p.x - updated.x;
-                const diffY = p.y - updated.y;
-
-                let nextX = updated.x;
-                let nextY = updated.y;
-
-                if (Math.abs(diffX) > Math.abs(diffY)) {
-                  nextX += Math.sign(diffX);
+            if (s.player.moveProgress >= 1) {
+              s.player.isMoving = false;
+              s.player.renderX = s.player.x;
+              s.player.renderY = s.player.y;
+              if (activePushRef.current) {
+                const ap = activePushRef.current;
+                if (ap.kind === 'EMERALD') {
+                  const em = s.emeralds.find(e => e.id === ap.id);
+                  if (em) {
+                    em.renderX = em.x;
+                    em.renderY = em.y;
+                  }
                 } else {
-                  nextY += Math.sign(diffY);
+                  const en = s.enemies.find(e => e.id === ap.id);
+                  if (en) {
+                    en.renderX = en.x;
+                    en.renderY = en.y;
+                  }
                 }
+                activePushRef.current = null;
+              }
 
-                const tile = gridRef.current[nextY]?.[nextX];
-                const isBlocked =
-                  tile === 'WALL' ||
-                  tile === 'TREE' ||
-                  tile === 'ROCK' ||
-                  tile === 'WATER' ||
-                  emeraldsRef.current.some(e => e.x === nextX && e.y === nextY);
+              // Execute buffered directional step if queued
+              if (bufferedDirRef.current) {
+                const nextDir = bufferedDirRef.current;
+                bufferedDirRef.current = null;
+                executeStep(nextDir);
+              }
+            }
+          }
 
-                if (!isBlocked) {
-                  updated.x = nextX;
-                  updated.y = nextY;
+          // 3. Update Magic Shot Projectile
+          if (s.magicShot && s.magicShot.active) {
+            const shot = s.magicShot;
+            const speed = 14.5; // tiles/sec
+            const { dx, dy } = DIR_DELTA[shot.dir];
+            shot.x += dx * speed * dtSec;
+            shot.y += dy * speed * dtSec;
+
+            const gx = Math.round(shot.x);
+            const gy = Math.round(shot.y);
+
+            if (gx < 0 || gx >= 11 || gy < 0 || gy >= 11) {
+              s.magicShot = null;
+            } else {
+              const tile = s.grid[gy][gx];
+              // WALL, ROCK, Emerald Block stop Magic Shots (TREE, GRASS, SAND, WATER, ARROWS do NOT!)
+              if (tile === 'WALL' || tile === 'ROCK' || s.emeralds.some(e => e.x === gx && e.y === gy)) {
+                s.magicShot = null;
+              } else {
+                const hitEnemy = s.enemies.find(
+                  en =>
+                    !en.isFlownAway &&
+                    !en.vanished &&
+                    !en.isInWater &&
+                    Math.abs(en.x - shot.x) < 0.55 &&
+                    Math.abs(en.y - shot.y) < 0.55
+                );
+                if (hitEnemy) {
+                  s.magicShot = null;
+                  if (hitEnemy.type === 'MEDUSA' || hitEnemy.type === 'DON_MEDUSA' || hitEnemy.isSleepingObstacle) {
+                    // Authentic Lolo rule: Medusa, Don Medusa & sleeping Leeper are IMMUNE to magic shots!
+                    sound.playPush();
+                  } else if (!hitEnemy.isEgg) {
+                    sound.playEggHit();
+                    hitEnemy.isEgg = true;
+                    hitEnemy.isRolling = false;
+                    hitEnemy.eggTimer = 9000;
+                    hitEnemy.eggWobble = false;
+                  } else {
+                    // Shooting an already-egged enemy launches it off-screen until respawn!
+                    sound.playEggLaunch();
+                    hitEnemy.isEgg = false;
+                    hitEnemy.isFlownAway = true;
+                    hitEnemy.respawnTimer = 5000;
+                  }
                 }
               }
             }
+          }
 
-            return updated;
-          })
-        );
+          // 4. Update Enemy Timers, Egg Rafts, Respawns & AI
+          for (const en of s.enemies) {
+            if (en.vanished) continue;
 
-        // 3. Line of Sight Lethal Hazards Check (Medusa, Don Medusa, Golg)
-        if (!p.isDead && !p.isVictory) {
-          enemiesRef.current.forEach(en => {
-            if (en.isEgg || en.isFlownAway) return;
-
-            // MEDUSA: Stationary instant kill in all 4 cardinal directions
-            if (en.type === 'MEDUSA') {
-              if (en.x === p.x || en.y === p.y) {
-                if (isLineOfSightClear(en.x, en.y, p.x, p.y)) {
-                  sound.playLaser();
-                  setLaserBeam({
-                    startX: en.x,
-                    startY: en.y,
-                    endX: p.x,
-                    endY: p.y,
-                    sourceType: 'MEDUSA',
-                    active: true,
-                    timer: 0.3
-                  });
-                  triggerPlayerDeath('Atingido pelo raio fatal da Medusa!');
+            // 4a. Respawn timer (with classic Lolo spawn-blocking!)
+            if (en.isFlownAway) {
+              en.respawnTimer = (en.respawnTimer ?? 0) - dtMs;
+              if (en.respawnTimer <= 0) {
+                if (!isTileOccupiedByEntity(s, en.startX, en.startY, en.id)) {
+                  en.isFlownAway = false;
+                  en.isEgg = false;
+                  en.isInWater = false;
+                  en.isRolling = false;
+                  en.x = en.startX;
+                  en.y = en.startY;
+                  en.renderX = en.startX;
+                  en.renderY = en.startY;
+                  en.lastMoveTime = now + 350;
+                } else {
+                  // Blocked spawn: wait cleanly and re-check
+                  en.respawnTimer = 450;
                 }
               }
+              continue;
             }
 
-            // DON MEDUSA: Patrols and fires perpendicular / cardinal laser
+            // 4b. Floating Egg Raft in Water
+            if (en.isEgg && en.isInWater) {
+              en.waterTimer = (en.waterTimer ?? 9000) - dtMs;
+              en.eggWobble = en.waterTimer <= 3000;
+              if (en.waterTimer <= 0) {
+                const raftX = en.x;
+                const raftY = en.y;
+                en.isEgg = false;
+                en.isInWater = false;
+                en.eggWobble = false;
+                en.isFlownAway = true;
+                en.respawnTimer = 4500;
+                sound.playEggSplash();
+
+                // If Lolo was still standing on the sinking raft -> Drowned!
+                if (s.player.x === raftX && s.player.y === raftY) {
+                  triggerDeath('A balsa afundou com você no fosso!');
+                  break;
+                }
+              }
+              continue;
+            }
+
+            // 4c. Egg on Land Hatching Timer
+            if (en.isEgg) {
+              en.eggTimer = (en.eggTimer ?? 9000) - dtMs;
+              en.eggWobble = en.eggTimer <= 2500;
+              if (en.eggTimer <= 0) {
+                en.isEgg = false;
+                en.eggWobble = false;
+                en.lastMoveTime = now + 300;
+              }
+              continue;
+            }
+
+            // 4d. Sleeping Leeper obstacle does nothing
+            if (en.isSleepingObstacle) {
+              continue;
+            }
+
+            // Smoothly lerp enemy visual position toward logical grid position
+            const lerpRate = Math.min(1, dtSec * 14);
+            en.renderX += (en.x - en.renderX) * lerpRate;
+            en.renderY += (en.y - en.renderY) * lerpRate;
+            if (Math.abs(en.x - en.renderX) < 0.02) en.renderX = en.x;
+            if (Math.abs(en.y - en.renderY) < 0.02) en.renderY = en.y;
+
+            const pX = s.player.x;
+            const pY = s.player.y;
+
+            // 4e. DON MEDUSA Patrol (obstacle-aware!)
             if (en.type === 'DON_MEDUSA') {
-              const rx = Math.round(en.x);
-              const ry = Math.round(en.y);
-              if (rx === p.x || ry === p.y) {
-                if (isLineOfSightClear(rx, ry, p.x, p.y)) {
-                  sound.playLaser();
-                  setLaserBeam({
-                    startX: en.x,
-                    startY: en.y,
-                    endX: p.x,
-                    endY: p.y,
-                    sourceType: 'DON_MEDUSA',
-                    active: true,
-                    timer: 0.3
-                  });
-                  triggerPlayerDeath('Atingido pela Don Medusa!');
+              const interval = 1000 / (en.patrolSpeed || 1.4);
+              if (now - (en.lastMoveTime || 0) >= interval) {
+                en.lastMoveTime = now;
+                const axis = en.patrolAxis || 'X';
+                const minB = en.patrolMin ?? 1;
+                const maxB = en.patrolMax ?? 9;
+
+                if (axis === 'X') {
+                  let step = en.dir === 'RIGHT' ? 1 : -1;
+                  let nx = en.x + step;
+                  if (nx > maxB || nx < minB || !canEnemyStepTo(s, en, nx, en.y, false)) {
+                    step = -step;
+                    en.dir = step > 0 ? 'RIGHT' : 'LEFT';
+                    nx = en.x + step;
+                    if (nx <= maxB && nx >= minB && canEnemyStepTo(s, en, nx, en.y, false)) {
+                      en.x = nx;
+                    }
+                  } else {
+                    en.x = nx;
+                  }
+                } else {
+                  let step = en.dir === 'DOWN' ? 1 : -1;
+                  let ny = en.y + step;
+                  if (ny > maxB || ny < minB || !canEnemyStepTo(s, en, en.x, ny, false)) {
+                    step = -step;
+                    en.dir = step > 0 ? 'DOWN' : 'UP';
+                    ny = en.y + step;
+                    if (ny <= maxB && ny >= minB && canEnemyStepTo(s, en, en.x, ny, false)) {
+                      en.y = ny;
+                    }
+                  } else {
+                    en.y = ny;
+                  }
                 }
               }
             }
 
-            // GOLG: Once awake, fires fireballs in line of sight
-            if (en.type === 'GOLG' && en.isAwake) {
-              if (en.x === p.x || en.y === p.y) {
-                if (isLineOfSightClear(en.x, en.y, p.x, p.y)) {
+            // 4f. MEDUSA & DON MEDUSA Lethal Line-of-Sight Check
+            if ((en.type === 'MEDUSA' || en.type === 'DON_MEDUSA') && now > laserCooldownRef.current) {
+              if (en.x === pX || en.y === pY) {
+                let blocked = false;
+                if (en.x === pX) {
+                  const step = pY > en.y ? 1 : -1;
+                  for (let y = en.y + step; y !== pY; y += step) {
+                    if (isSightBlocked(s, en.x, y, en.id)) {
+                      blocked = true;
+                      break;
+                    }
+                  }
+                } else {
+                  const step = pX > en.x ? 1 : -1;
+                  for (let x = en.x + step; x !== pX; x += step) {
+                    if (isSightBlocked(s, x, en.y, en.id)) {
+                      blocked = true;
+                      break;
+                    }
+                  }
+                }
+
+                if (!blocked) {
                   sound.playLaser();
-                  setLaserBeam({
+                  s.laserBeam = {
                     startX: en.x,
                     startY: en.y,
-                    endX: p.x,
-                    endY: p.y,
-                    sourceType: 'GOLG',
+                    endX: pX,
+                    endY: pY,
+                    sourceType: en.type,
                     active: true,
-                    timer: 0.3
-                  });
-                  triggerPlayerDeath('Incinerado pelo dragão Golg!');
+                    timer: 420
+                  };
+                  triggerDeath(
+                    en.type === 'MEDUSA'
+                      ? 'Atingido pelo olhar fatal da Medusa!'
+                      : 'Alvejado pela patrulha da Don Medusa!'
+                  );
+                  break;
                 }
               }
             }
 
-            // SKULL, ALMA, ROCKY: Touch player check
-            if ((en.type === 'SKULL' && en.isAwake) || (en.type === 'ALMA' && en.isRolling)) {
-              if (Math.abs(en.x - p.x) < 0.6 && Math.abs(en.y - p.y) < 0.6) {
-                triggerPlayerDeath(`Capturado pelo ${en.type}!`);
+            // 4g. GOLG Directional Fireball (ONLY in en.dir after waking!)
+            if (en.type === 'GOLG' && en.isAwake && now >= (en.fireCooldown || 0)) {
+              const { dx, dy } = DIR_DELTA[en.dir];
+              const alignedInFacingDir =
+                (en.dir === 'UP' && pX === en.x && pY < en.y) ||
+                (en.dir === 'DOWN' && pX === en.x && pY > en.y) ||
+                (en.dir === 'LEFT' && pY === en.y && pX < en.x) ||
+                (en.dir === 'RIGHT' && pY === en.y && pX > en.x);
+
+              if (alignedInFacingDir) {
+                let blocked = false;
+                let cx = en.x + dx;
+                let cy = en.y + dy;
+                while (cx !== pX || cy !== pY) {
+                  if (isSightBlocked(s, cx, cy, en.id)) {
+                    blocked = true;
+                    break;
+                  }
+                  cx += dx;
+                  cy += dy;
+                }
+
+                if (!blocked) {
+                  en.fireCooldown = now + 1150;
+                  sound.playLaser();
+                  s.fireballs.push({
+                    id: `fb_${en.id}_${now}`,
+                    x: en.x + dx * 0.4,
+                    y: en.y + dy * 0.4,
+                    dir: en.dir,
+                    active: true
+                  });
+                }
               }
             }
-          });
-        }
 
-        // Fade laser beam
-        if (laserBeam?.active) {
-          setLaserBeam(prev => {
-            if (!prev) return null;
-            const t = prev.timer - dt;
-            return t <= 0 ? null : { ...prev, timer: t };
-          });
+            // 4h. SKULL Smart 2-Axis Chase (respects GRASS sanctuary & obstacles)
+            if (en.type === 'SKULL' && en.isAwake) {
+              if (now - (en.lastMoveTime || 0) >= 390) {
+                en.lastMoveTime = now;
+                const ddx = pX - en.x;
+                const ddy = pY - en.y;
+
+                const candidates: { nx: number; ny: number; dir: Direction }[] = [];
+                if (Math.abs(ddx) >= Math.abs(ddy)) {
+                  if (ddx !== 0) candidates.push({ nx: en.x + Math.sign(ddx), ny: en.y, dir: ddx > 0 ? 'RIGHT' : 'LEFT' });
+                  if (ddy !== 0) candidates.push({ nx: en.x, ny: en.y + Math.sign(ddy), dir: ddy > 0 ? 'DOWN' : 'UP' });
+                } else {
+                  if (ddy !== 0) candidates.push({ nx: en.x, ny: en.y + Math.sign(ddy), dir: ddy > 0 ? 'DOWN' : 'UP' });
+                  if (ddx !== 0) candidates.push({ nx: en.x + Math.sign(ddx), ny: en.y, dir: ddx > 0 ? 'RIGHT' : 'LEFT' });
+                }
+
+                for (const cand of candidates) {
+                  if (canEnemyStepTo(s, en, cand.nx, cand.ny, true)) {
+                    en.x = cand.nx;
+                    en.y = cand.ny;
+                    en.dir = cand.dir;
+                    if (en.x === pX && en.y === pY) {
+                      triggerDeath('O Crânio alcançou você!');
+                    }
+                    break;
+                  }
+                }
+              }
+            }
+
+            // 4i. ALMA Patrol & Rapid Sightline Roll (respects obstacles & GRASS)
+            if (en.type === 'ALMA') {
+              const aligned = en.x === pX || en.y === pY;
+              let canRoll = false;
+              let rollDir: Direction = en.dir;
+
+              if (aligned) {
+                rollDir = en.x === pX ? (pY > en.y ? 'DOWN' : 'UP') : (pX > en.x ? 'RIGHT' : 'LEFT');
+                const { dx, dy } = DIR_DELTA[rollDir];
+                let cx = en.x + dx;
+                let cy = en.y + dy;
+                canRoll = true;
+                while (cx !== pX || cy !== pY) {
+                  if (!canEnemyStepTo(s, en, cx, cy, true)) {
+                    canRoll = false;
+                    break;
+                  }
+                  cx += dx;
+                  cy += dy;
+                }
+                if (s.grid[pY][pX] === 'GRASS') canRoll = false;
+              }
+
+              en.isRolling = canRoll;
+              const speedMs = canRoll ? 175 : 460;
+
+              if (now - (en.lastMoveTime || 0) >= speedMs) {
+                en.lastMoveTime = now;
+                if (canRoll) {
+                  en.dir = rollDir;
+                  const { dx, dy } = DIR_DELTA[rollDir];
+                  const nx = en.x + dx;
+                  const ny = en.y + dy;
+                  if (canEnemyStepTo(s, en, nx, ny, true)) {
+                    en.x = nx;
+                    en.y = ny;
+                    if (en.x === pX && en.y === pY) {
+                      triggerDeath('O Tatu Alma atropelou você!');
+                    }
+                  }
+                } else {
+                  const axis = en.patrolAxis || 'X';
+                  const minB = en.patrolMin ?? 1;
+                  const maxB = en.patrolMax ?? 9;
+                  if (axis === 'X') {
+                    let step = en.dir === 'RIGHT' ? 1 : -1;
+                    let nx = en.x + step;
+                    if (nx > maxB || nx < minB || !canEnemyStepTo(s, en, nx, en.y, true)) {
+                      step = -step;
+                      en.dir = step > 0 ? 'RIGHT' : 'LEFT';
+                      nx = en.x + step;
+                    }
+                    if (nx <= maxB && nx >= minB && canEnemyStepTo(s, en, nx, en.y, true)) {
+                      en.x = nx;
+                      if (en.x === pX && en.y === pY) triggerDeath('O Tatu Alma pegou você!');
+                    }
+                  } else {
+                    let step = en.dir === 'DOWN' ? 1 : -1;
+                    let ny = en.y + step;
+                    if (ny > maxB || ny < minB || !canEnemyStepTo(s, en, en.x, ny, true)) {
+                      step = -step;
+                      en.dir = step > 0 ? 'DOWN' : 'UP';
+                      ny = en.y + step;
+                    }
+                    if (ny <= maxB && ny >= minB && canEnemyStepTo(s, en, en.x, ny, true)) {
+                      en.y = ny;
+                      if (en.x === pX && en.y === pY) triggerDeath('O Tatu Alma pegou você!');
+                    }
+                  }
+                }
+              }
+            }
+
+            // 4j. ROCKY Harmless Pursuer (chases, gently pushes Lolo, blocks Medusa beams!)
+            if (en.type === 'ROCKY') {
+              if (now - (en.lastMoveTime || 0) >= 520) {
+                en.lastMoveTime = now;
+                const ddx = pX - en.x;
+                const ddy = pY - en.y;
+                const candidates: { nx: number; ny: number; dir: Direction }[] = [];
+                if (Math.abs(ddx) >= Math.abs(ddy)) {
+                  if (ddx !== 0) candidates.push({ nx: en.x + Math.sign(ddx), ny: en.y, dir: ddx > 0 ? 'RIGHT' : 'LEFT' });
+                  if (ddy !== 0) candidates.push({ nx: en.x, ny: en.y + Math.sign(ddy), dir: ddy > 0 ? 'DOWN' : 'UP' });
+                } else {
+                  if (ddy !== 0) candidates.push({ nx: en.x, ny: en.y + Math.sign(ddy), dir: ddy > 0 ? 'DOWN' : 'UP' });
+                  if (ddx !== 0) candidates.push({ nx: en.x + Math.sign(ddx), ny: en.y, dir: ddx > 0 ? 'RIGHT' : 'LEFT' });
+                }
+
+                for (const cand of candidates) {
+                  // If Rocky bumps into Lolo, try to gently shove Lolo 1 tile away harmlessly!
+                  if (cand.nx === pX && cand.ny === pY && !s.player.isMoving) {
+                    const { dx, dy } = DIR_DELTA[cand.dir];
+                    const shoveX = pX + dx;
+                    const shoveY = pY + dy;
+                    if (
+                      shoveX >= 0 &&
+                      shoveX < 11 &&
+                      shoveY >= 0 &&
+                      shoveY < 11 &&
+                      !isArrowBlocking(s.grid[pY][pX], cand.dir) &&
+                      !isArrowBlocking(s.grid[shoveY][shoveX], cand.dir) &&
+                      (s.grid[shoveY][shoveX] === 'EMPTY' ||
+                        s.grid[shoveY][shoveX] === 'GRASS' ||
+                        s.grid[shoveY][shoveX] === 'SAND' ||
+                        s.grid[shoveY][shoveX] === 'BRIDGE_H' ||
+                        s.grid[shoveY][shoveX] === 'BRIDGE_V' ||
+                        s.grid[shoveY][shoveX].startsWith('ARROW_')) &&
+                      !isTileOccupiedByEntity(s, shoveX, shoveY, en.id)
+                    ) {
+                      sound.playPush();
+                      s.player.fromX = pX;
+                      s.player.fromY = pY;
+                      s.player.x = shoveX;
+                      s.player.y = shoveY;
+                      s.player.targetX = shoveX;
+                      s.player.targetY = shoveY;
+                      s.player.isMoving = true;
+                      s.player.moveProgress = 0;
+                      s.player.moveDuration = 120;
+                      en.x = cand.nx;
+                      en.y = cand.ny;
+                      en.dir = cand.dir;
+                      checkTileInteractions(shoveX, shoveY);
+                    }
+                    break;
+                  }
+
+                  if (canEnemyStepTo(s, en, cand.nx, cand.ny, false)) {
+                    en.x = cand.nx;
+                    en.y = cand.ny;
+                    en.dir = cand.dir;
+                    break;
+                  }
+                }
+              }
+            }
+
+            // 4k. LEEPER Classic Chaser (falls asleep permanently on touching Lolo!)
+            if (en.type === 'LEEPER') {
+              if (now - (en.lastMoveTime || 0) >= 440) {
+                en.lastMoveTime = now;
+                const manhattan = Math.abs(pX - en.x) + Math.abs(pY - en.y);
+                if (manhattan === 1) {
+                  // Touched Lolo! Falls asleep permanently right here as a solid obstacle!
+                  en.isSleepingObstacle = true;
+                  sound.playEggHit();
+                  continue;
+                }
+
+                const ddx = pX - en.x;
+                const ddy = pY - en.y;
+                const candidates: { nx: number; ny: number; dir: Direction }[] = [];
+                if (Math.abs(ddx) >= Math.abs(ddy)) {
+                  if (ddx !== 0) candidates.push({ nx: en.x + Math.sign(ddx), ny: en.y, dir: ddx > 0 ? 'RIGHT' : 'LEFT' });
+                  if (ddy !== 0) candidates.push({ nx: en.x, ny: en.y + Math.sign(ddy), dir: ddy > 0 ? 'DOWN' : 'UP' });
+                } else {
+                  if (ddy !== 0) candidates.push({ nx: en.x, ny: en.y + Math.sign(ddy), dir: ddy > 0 ? 'DOWN' : 'UP' });
+                  if (ddx !== 0) candidates.push({ nx: en.x + Math.sign(ddx), ny: en.y, dir: ddx > 0 ? 'RIGHT' : 'LEFT' });
+                }
+
+                for (const cand of candidates) {
+                  if (canEnemyStepTo(s, en, cand.nx, cand.ny, false)) {
+                    en.x = cand.nx;
+                    en.y = cand.ny;
+                    en.dir = cand.dir;
+                    if (Math.abs(pX - en.x) + Math.abs(pY - en.y) === 1) {
+                      en.isSleepingObstacle = true;
+                      sound.playEggHit();
+                    }
+                    break;
+                  }
+                }
+              }
+            }
+          }
+
+          // 5. Update Golg Moving Fireballs
+          if (s.fireballs.length > 0 && !s.player.isDead) {
+            const fbSpeed = 8.8; // tiles/sec
+            const surviving: Fireball[] = [];
+
+            for (const fb of s.fireballs) {
+              if (!fb.active) continue;
+              const { dx, dy } = DIR_DELTA[fb.dir];
+              fb.x += dx * fbSpeed * dtSec;
+              fb.y += dy * fbSpeed * dtSec;
+
+              const gx = Math.round(fb.x);
+              const gy = Math.round(fb.y);
+
+              // Check hit on Lolo
+              if (Math.abs(fb.x - s.player.renderX) < 0.48 && Math.abs(fb.y - s.player.renderY) < 0.48) {
+                triggerDeath('Atingido pela bola de fogo do Dragão Golg!');
+                fb.active = false;
+                break;
+              }
+
+              // Blocked by walls, rocks, emeralds, eggs, or other enemies
+              if (isSightBlocked(s, gx, gy)) {
+                fb.active = false;
+                continue;
+              }
+
+              surviving.push(fb);
+            }
+            s.fireballs = surviving;
+          }
         }
       }
 
-      animId = requestAnimationFrame(loop);
+      rafId = requestAnimationFrame(tick);
     };
 
-    animId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(animId);
-  }, [isLineOfSightClear, triggerPlayerDeath, laserBeam]);
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [checkTileInteractions, executeStep, triggerDeath]);
 
-  // Keyboard Event Handlers (Arrow keys, WASD, Z, X, R, U, P, Esc)
+  // Keyboard Controls
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't intercept if modifying input or textarea
-      if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return;
-
-      const code = e.code;
-      const key = e.key.toUpperCase();
-
-      if (screenRef.current === 'TITLE') {
-        if (code === 'Space' || code === 'Enter' || key === 'Z') {
-          e.preventDefault();
-          startGame(0);
-        }
-        return;
-      }
-
-      if (screenRef.current === 'GAME_OVER') {
-        if (code === 'Space' || code === 'Enter' || key === 'Z') {
-          e.preventDefault();
-          continueGame();
-        }
-        return;
-      }
-
-      if (screenRef.current === 'ALL_CLEAR') {
-        if (code === 'Space' || code === 'Enter' || key === 'Z') {
-          e.preventDefault();
-          setScreen('TITLE');
-        }
-        return;
-      }
-
-      if (code === 'Escape' || key === 'P') {
-        e.preventDefault();
-        setScreen(prev => (prev === 'PLAYING' ? 'PAUSED' : prev === 'PAUSED' ? 'PLAYING' : prev));
-        return;
-      }
-
       if (screenRef.current !== 'PLAYING') return;
 
-      // Directions
-      if (code === 'ArrowUp' || key === 'W') {
+      const key = e.key.toLowerCase();
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
         e.preventDefault();
-        movePlayer('UP');
-      } else if (code === 'ArrowDown' || key === 'S') {
-        e.preventDefault();
-        movePlayer('DOWN');
-      } else if (code === 'ArrowLeft' || key === 'A') {
-        e.preventDefault();
-        movePlayer('LEFT');
-      } else if (code === 'ArrowRight' || key === 'D') {
-        e.preventDefault();
-        movePlayer('RIGHT');
-      } else if (code === 'KeyZ' || code === 'Space') {
-        e.preventDefault();
-        shootMagic();
-      } else if (code === 'KeyX' || code === 'KeyR') {
-        // Reset room
-        e.preventDefault();
-        resetRoom();
-      } else if (code === 'KeyU') {
-        // Undo move
-        e.preventDefault();
-        undo();
-      } else if (code === 'KeyM') {
-        // Sound mute toggle
-        e.preventDefault();
-        sound.toggleMute();
       }
+
+      if (key === 'arrowup' || key === 'w') movePlayer('UP');
+      else if (key === 'arrowdown' || key === 's') movePlayer('DOWN');
+      else if (key === 'arrowleft' || key === 'a') movePlayer('LEFT');
+      else if (key === 'arrowright' || key === 'd') movePlayer('RIGHT');
+      else if (key === 'z' || key === ' ' || key === 'enter') shootMagic();
+      else if (key === 'c' || key === 'e') useSpecialPower();
+      else if (key === 'x' || key === 'r') resetRoom();
+      else if (key === 'u' || key === 'backspace') undo();
+      else if (key === 'escape' || key === 'p') setScreen('PAUSED');
+      else if (key === 'm') sound.toggleMute();
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [movePlayer, shootMagic, resetRoom, undo, startGame, continueGame]);
+  }, [movePlayer, shootMagic, useSpecialPower, resetRoom, undo]);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      clearPendingTimeout();
+      sound.stopBgm();
+    };
+  }, [clearPendingTimeout]);
 
   return {
     screen,
     setScreen,
-    currentLevel,
+    liveRef,
+    currentLevel: hudState.currentLevel,
     currentLevelIndex,
     unlockedLevel,
     highScore,
     crtEnabled,
     setCrtEnabled,
-    grid,
-    player,
-    hearts,
-    emeralds,
-    chest,
-    enemies,
-    magicShot,
-    laserBeam,
+    player: hudState.player,
+    hearts: hudState.hearts,
     movePlayer,
     shootMagic,
+    useSpecialPower,
     resetRoom,
     undo,
     startGame,
     continueGame,
-    initRoom
+    loadLevel
   };
 }
