@@ -1,6 +1,6 @@
 /**
  * ADVENTURES OF LOLO - GBA EDITION
- * Grand Ending & Victory Screen with extracted Ninja Adventure sprites
+ * Compact in-display Grand Ending & Victory Screen
  */
 
 import React, { useEffect } from 'react';
@@ -23,59 +23,57 @@ export const EndingScreen: React.FC<EndingScreenProps> = ({ score, heroSkin, onG
   const heroKey = spriteAtlas.getHeroSpriteKey(heroSkin);
 
   return (
-    <div className="relative w-full max-w-lg min-h-[580px] flex flex-col items-center justify-between p-6 bg-gradient-to-b from-[#3b3643] via-[#543c52] to-[#141b1b] border-4 border-[#f1c471] rounded-2xl shadow-2xl text-slate-100 overflow-hidden font-pixel text-center">
-      <div className="flex items-center gap-2 text-[#ffe18d] text-xs mt-2 animate-pulse">
-        <Sparkles size={16} />
+    <div className="w-full min-h-full flex flex-col items-center justify-between gap-2 p-2.5 bg-gradient-to-b from-[#3b3643] via-[#543c52] to-[#141b1b] text-slate-100 font-pixel text-center">
+      <div className="flex items-center gap-1.5 text-[#ffe18d] text-[9px] animate-pulse">
+        <Sparkles size={12} />
         <span>VITÓRIA SUPREMA!</span>
-        <Sparkles size={16} />
+        <Sparkles size={12} />
       </div>
 
       {/* Hero Characters Reunited */}
-      <div className="flex flex-col items-center gap-4 my-4">
-        <div className="flex items-center justify-center gap-6 my-2 px-6 py-4 rounded-2xl bg-[#141b1b]/65 border-2 border-[#f1c471]/60">
-          <PixelSpriteIcon spriteKey={heroKey} alt="Herói Lolo" className="w-16 h-16 animate-bounce" />
-          <PixelSpriteIcon spriteKey="HEART_FULL" alt="Coração" className="w-10 h-10 animate-pulse" />
-          <PixelSpriteIcon
-            spriteKey="PRINCESS_LALA"
-            alt="Princesa Lala"
-            className="w-16 h-16 animate-bounce [animation-delay:0.2s]"
-          />
-        </div>
+      <div className="flex items-center justify-center gap-4 px-4 py-2 rounded-xl bg-[#141b1b]/70 border border-[#f1c471]/65 w-full max-w-[250px]">
+        <PixelSpriteIcon spriteKey={heroKey} alt="Herói Lolo" className="w-10 h-10 animate-bounce" />
+        <PixelSpriteIcon spriteKey="HEART_FULL" alt="Coração" className="w-6 h-6 animate-pulse" />
+        <PixelSpriteIcon
+          spriteKey="PRINCESS_LALA"
+          alt="Princesa Lala"
+          className="w-10 h-10 animate-bounce [animation-delay:0.2s]"
+        />
+      </div>
 
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-[#fce2ca] via-[#ffe18d] to-[#f1c471] drop-shadow">
+      <div className="flex flex-col items-center gap-1">
+        <h1 className="text-xs sm:text-sm font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-[#fce2ca] via-[#ffe18d] to-[#f1c471] m-0">
           A PRINCESA ESTÁ SALVA!
         </h1>
-
-        <p className="text-[10px] text-[#fce2ca]/90 max-w-xs leading-relaxed">
-          Com bravura e inteligência, você superou os 5 mundos e todas as 50 salas do Rei Egger, trazendo a paz de volta ao Reino de Eden!
+        <p className="text-[8px] text-[#fce2ca]/90 max-w-[250px] leading-relaxed m-0">
+          Você superou os 5 mundos e todas as 50 salas do Rei Egger!
         </p>
+      </div>
 
-        {/* Final Statistics Box */}
-        <div className="w-full max-w-xs p-4 bg-[#141b1b]/90 border-2 border-[#d78b4a]/70 rounded-xl flex flex-col gap-2 text-xs">
-          <div className="flex items-center justify-between text-slate-300">
-            <span>SALAS RESOLVIDAS:</span>
-            <span className="text-[#adbc3a] font-bold">50 / 50</span>
-          </div>
-
-          <div className="flex items-center justify-between text-slate-300">
-            <span>PONTUAÇÃO FINAL:</span>
-            <span className="text-[#ffe18d] font-bold tabular-nums">
-              {score.toString().padStart(6, '0')}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between text-slate-300">
-            <span>CLASSIFICAÇÃO:</span>
-            <span className="text-[#71ddee] font-bold">MESTRE DO PUZZLE</span>
-          </div>
+      {/* Final Statistics Box */}
+      <div className="w-full max-w-[250px] p-2 bg-[#141b1b]/90 border border-[#d78b4a]/70 rounded-lg flex flex-col gap-1 text-[9px]">
+        <div className="flex items-center justify-between text-slate-300">
+          <span>SALAS:</span>
+          <span className="text-[#adbc3a] font-bold">50 / 50</span>
+        </div>
+        <div className="flex items-center justify-between text-slate-300">
+          <span>PONTOS:</span>
+          <span className="text-[#ffe18d] font-bold tabular-nums">
+            {score.toString().padStart(6, '0')}
+          </span>
+        </div>
+        <div className="flex items-center justify-between text-slate-300">
+          <span>RANK:</span>
+          <span className="text-[#71ddee] font-bold">MESTRE DO PUZZLE</span>
         </div>
       </div>
 
       <button
+        type="button"
         onClick={onGoHome}
-        className="w-full max-w-xs py-3 px-4 bg-gradient-to-r from-[#56864c] to-[#74a334] hover:brightness-110 rounded-xl flex items-center justify-center gap-2 text-xs font-bold text-white shadow-lg active:scale-95 transition-transform"
+        className="w-full max-w-[250px] py-2 px-3 bg-gradient-to-r from-[#56864c] to-[#74a334] hover:brightness-110 rounded-lg flex items-center justify-center gap-1.5 text-[10px] font-bold text-white shadow-md active:scale-95 transition-transform"
       >
-        <Home size={16} />
+        <Home size={13} />
         <span>MENU PRINCIPAL</span>
       </button>
     </div>

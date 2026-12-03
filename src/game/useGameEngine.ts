@@ -40,6 +40,29 @@ interface SavedProgress {
   highScore: number;
 }
 
+export interface UseGameEngineOptions {
+  keyboardBlocked?: boolean;
+  onPauseShortcut?: () => void;
+  onMuteShortcut?: () => void;
+}
+
+function readSavedProgress(): { unlockedLevel: number; highScore: number } {
+  try {
+    const savedStr = localStorage.getItem(SAVE_KEY);
+    if (savedStr) {
+      const saved: SavedProgress = JSON.parse(savedStr);
+      const safeUnlocked = Math.max(0, Math.min(saved.unlockedLevel || 0, LEVELS.length - 1));
+      return {
+        unlockedLevel: safeUnlocked,
+        highScore: saved.highScore || 0
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { unlockedLevel: 0, highScore: 0 };
+}
+
 const DIR_DELTA: Record<Direction, { dx: number; dy: number }> = {
   UP: { dx: 0, dy: -1 },
   DOWN: { dx: 0, dy: 1 },
@@ -150,12 +173,19 @@ function buildLiveState(level: RoomDefinition, lives: number, score: number): Li
   };
 }
 
-export function useGameEngine() {
+export function useGameEngine(options?: UseGameEngineOptions) {
   const [screen, setScreen] = useState<GameScreen>('TITLE');
   const [currentLevelIndex, setCurrentLevelIndex] = useState<number>(0);
-  const [unlockedLevel, setUnlockedLevel] = useState<number>(0);
-  const [highScore, setHighScore] = useState<number>(0);
+  const [unlockedLevel, setUnlockedLevel] = useState<number>(() => readSavedProgress().unlockedLevel);
+  const [highScore, setHighScore] = useState<number>(() => readSavedProgress().highScore);
   const [crtEnabled, setCrtEnabled] = useState<boolean>(false);
+
+  const keyboardBlockedRef = useRef<boolean>(Boolean(options?.keyboardBlocked));
+  keyboardBlockedRef.current = Boolean(options?.keyboardBlocked);
+  const onPauseShortcutRef = useRef<(() => void) | undefined>(options?.onPauseShortcut);
+  onPauseShortcutRef.current = options?.onPauseShortcut;
+  const onMuteShortcutRef = useRef<(() => void) | undefined>(options?.onMuteShortcut);
+  onMuteShortcutRef.current = options?.onMuteShortcut;
 
   // Live 60fps mutable state read directly by GameCanvas
   const liveRef = useRef<LiveRenderState>(buildLiveState(LEVELS[0], 5, 0));
@@ -210,21 +240,6 @@ export function useGameEngine() {
     if (pendingTimeoutRef.current !== null) {
       window.clearTimeout(pendingTimeoutRef.current);
       pendingTimeoutRef.current = null;
-    }
-  }, []);
-
-  // Load saved progress on mount
-  useEffect(() => {
-    try {
-      const savedStr = localStorage.getItem(SAVE_KEY);
-      if (savedStr) {
-        const saved: SavedProgress = JSON.parse(savedStr);
-        const safeUnlocked = Math.max(0, Math.min(saved.unlockedLevel || 0, LEVELS.length - 1));
-        setUnlockedLevel(safeUnlocked);
-        setHighScore(saved.highScore || 0);
-      }
-    } catch {
-      // ignore storage errors
     }
   }, []);
 
@@ -1469,7 +1484,7 @@ export function useGameEngine() {
   // Keyboard Controls
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (screenRef.current !== 'PLAYING') return;
+      if (screenRef.current !== 'PLAYING' || keyboardBlockedRef.current) return;
 
       const key = e.key.toLowerCase();
       if ((key === 'enter' || key === ' ') && e.target instanceof HTMLElement && e.target.closest('button, a, input, select')) return;
@@ -1485,8 +1500,17 @@ export function useGameEngine() {
       else if (key === 'c' || key === 'e') useSpecialPower();
       else if (key === 'x' || key === 'r') resetRoom();
       else if (key === 'u' || key === 'backspace') undo();
-      else if (key === 'escape' || key === 'p') setScreen('PAUSED');
-      else if (key === 'm') sound.toggleMute();
+      else if (key === 'escape' || key === 'p') {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (onPauseShortcutRef.current) onPauseShortcutRef.current();
+        else setScreen('PAUSED');
+      }
+      else if (key === 'm') {
+        if (e.repeat) return;
+        if (onMuteShortcutRef.current) onMuteShortcutRef.current();
+        else sound.toggleMute();
+      }
     };
 
     window.addEventListener('keydown', handleKeyDown);

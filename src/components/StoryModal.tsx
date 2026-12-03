@@ -1,151 +1,146 @@
 /**
  * ADVENTURES OF LOLO - GBA EDITION
- * Story & Authentic Lolo 1-3 Player Manual Modal
+ * Compact in-display Story & Authentic Lolo 1-3 Player Manual
  */
 
 import React from 'react';
-import { X, Sparkles } from 'lucide-react';
 import { PixelSpriteIcon } from './PixelSpriteIcon';
 
 interface StoryModalProps {
   onClose: () => void;
+  backLabel?: string;
 }
 
-export const StoryModal: React.FC<StoryModalProps> = ({ onClose }) => {
+export const StoryModal: React.FC<StoryModalProps> = ({
+  onClose,
+  backLabel = 'Voltar'
+}) => {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm font-pixel">
-      <div className="relative w-full max-w-lg bg-[#1e1b26] border-4 border-[#d78b4a] rounded-2xl p-6 text-slate-100 shadow-2xl flex flex-col gap-4 max-h-[85vh] overflow-y-auto">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#4e484a] pb-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="text-[#f1c471]" size={16} />
-            <span className="text-[#ffe18d] text-xs font-bold">MANUAL: ADVENTURES OF LOLO 1-3</span>
-          </div>
-
-          <button
-            onClick={onClose}
-            className="p-1 hover:bg-[#3b3643] rounded-lg text-slate-400 hover:text-white transition-colors"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        {/* Story Intro */}
-        <div className="p-3 bg-[#141b1b]/80 border border-[#695953] rounded-xl flex flex-col gap-2 text-[10px] text-[#fce2ca]/90 leading-relaxed">
-          <span className="font-bold text-[#ffe18d]">A LENDA DO REINO DE EDEN</span>
-          <p>
-            O maléfico Rei Egger aprisionou a Princesa Lala no topo da Torre Sombria. Vença 50 quebra-cabeças com as mecânicas autênticas de Adventures of Lolo 1, 2 e 3 para resgatá-la!
-          </p>
-        </div>
-
-        {/* Core Mechanics */}
-        <div className="flex flex-col gap-2 text-[10px]">
-          <span className="font-bold text-[#adbc3a]">REGRAS AUTÊNTICAS DE LOLO:</span>
-
-          <div className="grid grid-cols-1 gap-2 text-slate-300">
-            <div className="p-2.5 bg-[#141b1b] rounded-lg border border-[#4e484a] flex items-center gap-3">
-              <PixelSpriteIcon spriteKey="HEART_FULL" alt="Coração" className="w-8 h-8 shrink-0" />
-              <div className="flex flex-col gap-1">
-                <span className="text-[#ffe18d] font-bold">1. Corações, Joia & Limpeza da Sala</span>
-                <p className="text-[9px] text-slate-400">
-                  Colete todos os corações para abrir o Baú. Ao pegar a Joia, TODOS os inimigos desaparecem e a saída se abre!
-                </p>
-              </div>
-            </div>
-
-            <div className="p-2.5 bg-[#141b1b] rounded-lg border border-[#4e484a] flex items-center gap-3">
-              <PixelSpriteIcon spriteKey="RAFT_BOAT" alt="Balsa" className="w-8 h-8 shrink-0" />
-              <div className="flex flex-col gap-1">
-                <span className="text-[#71ddee] font-bold">2. Ovos Mágicos & Balsas na Água</span>
-                <p className="text-[9px] text-slate-400">
-                  Dispare (<span className="text-white font-bold">A / Z</span>) para selar inimigos em ovos. Empurre o ovo na água para criar uma balsa temporária — saia antes que ela pisque e afunde!
-                </p>
-              </div>
-            </div>
-
-            <div className="p-2.5 bg-[#141b1b] rounded-lg border border-[#4e484a] flex items-center gap-3">
-              <PixelSpriteIcon spriteKey="POWER_HAMMER" alt="Poderes" className="w-8 h-8 shrink-0" />
-              <div className="flex flex-col gap-1">
-                <span className="text-[#ffbc75] font-bold">3. Poderes Especiais, Grama & Areia</span>
-                <p className="text-[9px] text-slate-400">
-                  Ative <span className="text-white font-bold">Martelo</span>, <span className="text-white font-bold">Ponte</span> ou <span className="text-white font-bold">Girar Seta</span> com <span className="text-white font-bold">C / Botão B</span>. A grama verde protege contra perseguidores; a areia reduz sua velocidade!
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Enemy Bestiary */}
-        <div className="flex flex-col gap-2 text-[10px]">
-          <span className="font-bold text-[#ef9597]">BESTIÁRIO COMPLETO:</span>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[9px] text-slate-300">
-            <div className="p-2 bg-[#141b1b] rounded border border-[#4e484a] flex items-center gap-2.5">
-              <PixelSpriteIcon spriteKey="SNAKEY" alt="Snakey" className="w-7 h-7 shrink-0" />
-              <div>
-                <span className="text-[#adbc3a] font-bold block">SNAKEY</span>
-                <span>Dócil; ideal para virar ovo-balsa ou escudo.</span>
-              </div>
-            </div>
-
-            <div className="p-2 bg-[#141b1b] rounded border border-[#4e484a] flex items-center gap-2.5">
-              <PixelSpriteIcon spriteKey="MEDUSA_EYE" alt="Medusa" className="w-7 h-7 shrink-0" />
-              <div>
-                <span className="text-[#d3a2c0] font-bold block">MEDUSA / DON MEDUSA</span>
-                <span>Imunes a magia! Árvores NÃO bloqueiam seus raios.</span>
-              </div>
-            </div>
-
-            <div className="p-2 bg-[#141b1b] rounded border border-[#4e484a] flex items-center gap-2.5">
-              <PixelSpriteIcon spriteKey="GOLG_DRAGON" alt="Golg" className="w-7 h-7 shrink-0" />
-              <div>
-                <span className="text-[#ff9554] font-bold block">GOLG</span>
-                <span>Acorda no último coração e cospe fogo só para onde olha.</span>
-              </div>
-            </div>
-
-            <div className="p-2 bg-[#141b1b] rounded border border-[#4e484a] flex items-center gap-2.5">
-              <PixelSpriteIcon spriteKey="SKULL" alt="Skull" className="w-7 h-7 shrink-0" />
-              <div>
-                <span className="text-[#b8dce5] font-bold block">SKULL</span>
-                <span>Persegue após o último coração, mas não pisa na grama.</span>
-              </div>
-            </div>
-
-            <div className="p-2 bg-[#141b1b] rounded border border-[#4e484a] flex items-center gap-2.5">
-              <PixelSpriteIcon spriteKey="ALMA" alt="Alma" className="w-7 h-7 shrink-0" />
-              <div>
-                <span className="text-[#e0394c] font-bold block">ALMA</span>
-                <span>Patrulha e rola velozmente ao se alinhar com você.</span>
-              </div>
-            </div>
-
-            <div className="p-2 bg-[#141b1b] rounded border border-[#4e484a] flex items-center gap-2.5">
-              <PixelSpriteIcon spriteKey="ROCKY" alt="Rocky" className="w-7 h-7 shrink-0" />
-              <div>
-                <span className="text-[#ffbc75] font-bold block">ROCKY</span>
-                <span>Inofensivo; empurra Lolo e bloqueia raios da Medusa!</span>
-              </div>
-            </div>
-
-            <div className="p-2 bg-[#141b1b] rounded border border-[#4e484a] flex items-center gap-2.5 sm:col-span-2">
-              <PixelSpriteIcon spriteKey="LEEPER" alt="Leeper" className="w-7 h-7 shrink-0" />
-              <div>
-                <span className="text-[#71ddee] font-bold block">LEEPER</span>
-                <span>Persegue você e dorme permanentemente ao encostar — vira um obstáculo fixo que bloqueia corredores e raios!</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Close Button */}
-        <button
-          onClick={onClose}
-          className="w-full py-2.5 mt-2 bg-gradient-to-r from-[#56864c] to-[#74a334] hover:brightness-110 rounded-xl text-xs font-bold text-white transition-colors"
-        >
-          INICIAR AVENTURA
-        </button>
+    <div className="flex flex-col gap-2.5 min-w-0 text-left">
+      {/* Header */}
+      <div className="gba-display-panel-head">
+        <h2>História e manual</h2>
       </div>
+
+      <button type="button" onClick={onClose} className="gba-panel-primary w-full">
+        {backLabel}
+      </button>
+
+      {/* Story Intro */}
+      <div className="p-2 bg-[#0b132b] border border-[#4a64b4]/50 rounded-lg flex flex-col gap-1 text-[11px] text-[#dce7ff] leading-snug">
+        <strong className="text-[#ffe18d] text-[11px]">A Lenda do Reino de Eden</strong>
+        <p className="m-0">
+          O Rei Egger aprisionou a Princesa Lala na Torre Sombria. Vença 50 salas com as mecânicas clássicas de Adventures of Lolo 1, 2 e 3 para resgatá-la.
+        </p>
+      </div>
+
+      {/* Controls Quick Reference */}
+      <div className="p-2 bg-[#0b132b] border border-[#4a64b4]/50 rounded-lg flex flex-col gap-1 text-[10px] text-[#c7d6fa] leading-snug">
+        <strong className="text-[#71ddee] text-[11px]">Controles</strong>
+        <p className="m-0">Direcional / Setas / WASD: mover · A / Z / Espaço: magia · B / C: poder especial ou reiniciar · L / U: desfazer · R / X: reiniciar · SELECT: dica · START: partida · MENU: config.</p>
+      </div>
+
+      {/* Core Mechanics */}
+      <div className="flex flex-col gap-1.5 text-[10px]">
+        <strong className="text-[#adbc3a] text-[11px]">Regras de Lolo</strong>
+
+        <div className="p-2 bg-[#0b132b] rounded-lg border border-[#4a64b4]/40 flex items-start gap-2">
+          <PixelSpriteIcon spriteKey="HEART_FULL" alt="Coração" className="w-6 h-6 shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <strong className="text-[#ffe18d] block">1. Corações e Joia</strong>
+            <span className="text-[#c7d6fa]">
+              Colete todos os corações para abrir o Baú. Ao pegar a Joia, os inimigos somem e a saída abre.
+            </span>
+          </div>
+        </div>
+
+        <div className="p-2 bg-[#0b132b] rounded-lg border border-[#4a64b4]/40 flex items-start gap-2">
+          <PixelSpriteIcon spriteKey="RAFT_BOAT" alt="Balsa" className="w-6 h-6 shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <strong className="text-[#71ddee] block">2. Ovos e Balsas</strong>
+            <span className="text-[#c7d6fa]">
+              Use magia (A/Z) para selar inimigos em ovos. Empurre na água para cruzar antes de afundar.
+            </span>
+          </div>
+        </div>
+
+        <div className="p-2 bg-[#0b132b] rounded-lg border border-[#4a64b4]/40 flex items-start gap-2">
+          <PixelSpriteIcon spriteKey="POWER_HAMMER" alt="Poderes" className="w-6 h-6 shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <strong className="text-[#ffbc75] block">3. Poderes, Grama e Areia</strong>
+            <span className="text-[#c7d6fa]">
+              Ative Martelo, Ponte ou Girar Seta com B/C. Grama protege de perseguidores; areia desacelera.
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Enemy Bestiary */}
+      <div className="flex flex-col gap-1.5 text-[10px]">
+        <strong className="text-[#ef9597] text-[11px]">Bestiário</strong>
+
+        <div className="flex flex-col gap-1.5 text-[#c7d6fa]">
+          <div className="p-1.5 bg-[#0b132b] rounded border border-[#4a64b4]/35 flex items-center gap-2">
+            <PixelSpriteIcon spriteKey="SNAKEY" alt="Snakey" className="w-6 h-6 shrink-0" />
+            <div className="min-w-0">
+              <strong className="text-[#adbc3a] block">SNAKEY</strong>
+              <span>Dócil; ideal para ovo-balsa ou escudo.</span>
+            </div>
+          </div>
+
+          <div className="p-1.5 bg-[#0b132b] rounded border border-[#4a64b4]/35 flex items-center gap-2">
+            <PixelSpriteIcon spriteKey="MEDUSA_EYE" alt="Medusa" className="w-6 h-6 shrink-0" />
+            <div className="min-w-0">
+              <strong className="text-[#d3a2c0] block">MEDUSA / DON MEDUSA</strong>
+              <span>Imunes a magia; árvores não bloqueiam seus raios.</span>
+            </div>
+          </div>
+
+          <div className="p-1.5 bg-[#0b132b] rounded border border-[#4a64b4]/35 flex items-center gap-2">
+            <PixelSpriteIcon spriteKey="GOLG_DRAGON" alt="Golg" className="w-6 h-6 shrink-0" />
+            <div className="min-w-0">
+              <strong className="text-[#ff9554] block">GOLG</strong>
+              <span>Acorda no último coração e cospe fogo na direção em que olha.</span>
+            </div>
+          </div>
+
+          <div className="p-1.5 bg-[#0b132b] rounded border border-[#4a64b4]/35 flex items-center gap-2">
+            <PixelSpriteIcon spriteKey="SKULL" alt="Skull" className="w-6 h-6 shrink-0" />
+            <div className="min-w-0">
+              <strong className="text-[#b8dce5] block">SKULL</strong>
+              <span>Persegue após o último coração, mas não entra na grama.</span>
+            </div>
+          </div>
+
+          <div className="p-1.5 bg-[#0b132b] rounded border border-[#4a64b4]/35 flex items-center gap-2">
+            <PixelSpriteIcon spriteKey="ALMA" alt="Alma" className="w-6 h-6 shrink-0" />
+            <div className="min-w-0">
+              <strong className="text-[#e0394c] block">ALMA</strong>
+              <span>Patrulha e rola rápido ao se alinhar com Lolo.</span>
+            </div>
+          </div>
+
+          <div className="p-1.5 bg-[#0b132b] rounded border border-[#4a64b4]/35 flex items-center gap-2">
+            <PixelSpriteIcon spriteKey="ROCKY" alt="Rocky" className="w-6 h-6 shrink-0" />
+            <div className="min-w-0">
+              <strong className="text-[#ffbc75] block">ROCKY</strong>
+              <span>Inofensivo; empurra Lolo e bloqueia raios da Medusa.</span>
+            </div>
+          </div>
+
+          <div className="p-1.5 bg-[#0b132b] rounded border border-[#4a64b4]/35 flex items-center gap-2">
+            <PixelSpriteIcon spriteKey="LEEPER" alt="Leeper" className="w-6 h-6 shrink-0" />
+            <div className="min-w-0">
+              <strong className="text-[#71ddee] block">LEEPER</strong>
+              <span>Dorme ao encostar e vira obstáculo fixo contra raios e passagem.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" onClick={onClose} className="w-full">
+        {backLabel}
+      </button>
     </div>
   );
 };

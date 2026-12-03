@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import type { Direction } from '../game/types';
+import type { Direction, GameScreen } from '../game/types';
 import './console-shell.css';
 
+export type ConsolePanel = 'settings' | 'start' | 'levels' | 'manual';
 type Theme = 'mario' | 'zelda' | 'metroid';
-type Panel = 'settings' | 'pause' | null;
 
 const themes: { id: Theme; label: string }[] = [
   { id: 'mario', label: 'Vermelho' },
@@ -20,9 +20,11 @@ const directions = [
 interface ConsoleShellProps {
   children: ReactNode;
   status: ReactNode;
-  settings: ReactNode;
-  pauseActions: ReactNode;
-  paused: boolean;
+  screen: GameScreen;
+  activePanel: ConsolePanel | null;
+  panelDepth: number;
+  panelContent: ReactNode;
+  panelLabel?: string;
   hint: string;
   bLabel: string;
   onMove: (direction: Direction) => void;
@@ -30,27 +32,40 @@ interface ConsoleShellProps {
   onB: () => void;
   onUndo: () => void;
   onRestart: () => void;
-  onPause: () => void;
-  onResume: () => void;
+  onToggleMenu: (origin?: HTMLButtonElement) => void;
+  onToggleStart: (origin?: HTMLButtonElement) => void;
+  onBackPanel: () => void;
+  onToggleMuteShortcut?: () => void;
 }
 
 export function ConsoleShell({
-  children, status, settings, pauseActions, paused, hint, bLabel,
-  onMove, onA, onB, onUndo, onRestart, onPause, onResume,
+  children, status, screen, activePanel, panelDepth, panelContent, panelLabel,
+  hint, bLabel, onMove, onA, onB, onUndo, onRestart,
+  onToggleMenu, onToggleStart, onBackPanel, onToggleMuteShortcut,
 }: ConsoleShellProps) {
   const shell = useRef<HTMLElement>(null);
+  const displayEl = useRef<HTMLDivElement>(null);
   const panelEl = useRef<HTMLElement>(null);
-  const returnFocus = useRef<HTMLButtonElement | null>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const subReturnFocus = useRef<HTMLElement | null>(null);
+  const activeItemRef = useRef<HTMLButtonElement | null>(null);
+  const prevPanelRef = useRef<ConsolePanel | null>(null);
+  const prevDepthRef = useRef<number>(0);
   const repeat = useRef<number | undefined>(undefined);
   const pointer = useRef<number | null>(null);
-  const [menu, setMenu] = useState<Panel>(null);
   const [showHint, setShowHint] = useState(false);
   const [fullscreenFallback, setFullscreenFallback] = useState(false);
   const [theme, setTheme] = useState<Theme | undefined>(() => {
     try { return themes.find(({ id }) => id === localStorage.getItem('NEW_LOLO_CONSOLE_THEME'))?.id; }
     catch { return undefined; }
   });
-  const panel = menu ?? (paused ? 'pause' : null);
+
+  const hasPanel = activePanel !== null;
+  const boardInteractive = screen === 'PLAYING' && !hasPanel;
+  const boardInteractiveRef = useRef(boardInteractive);
+  boardInteractiveRef.current = boardInteractive;
+  const activePanelRef = useRef(activePanel);
+  activePanelRef.current = activePanel;
 
   function chooseTheme(next?: Theme) {
     setTheme(next);
@@ -67,14 +82,56 @@ export function ConsoleShell({
   }
 
   function startDirection(event: PointerEvent<HTMLButtonElement>, direction: Direction) {
-    if (event.button !== 0 || panel || pointer.current !== null) return;
+    if (!boardInteractive || event.button !== 0 || pointer.current !== null) return;
     pointer.current = event.pointerId;
     event.currentTarget.setPointerCapture(event.pointerId);
     onMove(direction);
     repeat.current = window.setTimeout(function move() {
+      if (!boardInteractiveRef.current) {
+        stopDirection();
+        return;
+      }
       onMove(direction);
       repeat.current = window.setTimeout(move, 155);
     }, 280);
+  }
+
+  function getInteractiveContainer(): HTMLElement | null {
+    return activePanelRef.current ? panelEl.current : displayEl.current;
+  }
+
+  function navigateDisplay(delta: number) {
+    if (activePanelRef.current === 'manual' && panelEl.current) {
+      panelEl.current.scrollBy({ top: delta * 72, behavior: 'smooth' });
+      return;
+    }
+    const container = getInteractiveContainer();
+    const items = Array.from(container?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []);
+    if (items.length === 0) return;
+    const current =
+      items.includes(document.activeElement as HTMLButtonElement)
+        ? (document.activeElement as HTMLButtonElement)
+        : items.includes(activeItemRef.current as HTMLButtonElement)
+        ? activeItemRef.current
+        : null;
+    const index = current ? items.indexOf(current) : (delta > 0 ? -1 : 0);
+    const next = items[(index + delta + items.length) % items.length];
+    activeItemRef.current = next;
+    next.focus({ preventScroll: true });
+    next.scrollIntoView({ block: 'nearest' });
+  }
+
+  function confirmDisplay() {
+    const container = getInteractiveContainer();
+    const items = Array.from(container?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []);
+    if (items.length === 0) return;
+    const target =
+      items.includes(document.activeElement as HTMLButtonElement)
+        ? (document.activeElement as HTMLButtonElement)
+        : items.includes(activeItemRef.current as HTMLButtonElement)
+        ? activeItemRef.current
+        : items[0];
+    target?.click();
   }
 
   useEffect(() => {
@@ -85,25 +142,75 @@ export function ConsoleShell({
     };
   }, []);
 
-  useEffect(() => { setShowHint(false); }, [hint]);
+  useEffect(() => {
+    if (!boardInteractive) stopDirection();
+  }, [boardInteractive]);
 
   useEffect(() => {
-    if (!panel) return;
-    stopDirection();
-    panelEl.current?.querySelector('button')?.focus({ preventScroll: true });
-  }, [panel]);
+    setShowHint(false);
+  }, [hint, screen]);
 
-  function open(next: NonNullable<Panel>, origin?: HTMLButtonElement) {
-    returnFocus.current = origin ?? null;
-    setMenu(next === 'settings' ? next : null);
-    onPause();
-  }
+  // Focus management across panel open / submenu push / submenu pop / close
+  useEffect(() => {
+    const prevPanel = prevPanelRef.current;
+    const prevDepth = prevDepthRef.current;
+    prevPanelRef.current = activePanel;
+    prevDepthRef.current = panelDepth;
 
-  function close() {
-    setMenu(null);
-    onResume();
-    returnFocus.current?.focus({ preventScroll: true });
-  }
+    if (activePanel) {
+      stopDirection();
+      if (prevPanel === null) {
+        if (!returnFocus.current && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+          returnFocus.current = document.activeElement;
+        }
+        const first = panelEl.current?.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? null;
+        activeItemRef.current = first;
+        first?.focus({ preventScroll: true });
+      } else if (panelDepth > prevDepth) {
+        subReturnFocus.current = activeItemRef.current;
+        const first = panelEl.current?.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? null;
+        activeItemRef.current = first;
+        first?.focus({ preventScroll: true });
+      } else if (panelDepth < prevDepth) {
+        const sub = subReturnFocus.current;
+        if (sub && sub.isConnected && panelEl.current?.contains(sub) && !(sub as HTMLButtonElement).disabled) {
+          activeItemRef.current = sub as HTMLButtonElement;
+          sub.focus({ preventScroll: true });
+        } else {
+          const first = panelEl.current?.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? null;
+          activeItemRef.current = first;
+          first?.focus({ preventScroll: true });
+        }
+        subReturnFocus.current = null;
+      } else if (prevPanel !== activePanel) {
+        const first = panelEl.current?.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? null;
+        activeItemRef.current = first;
+        first?.focus({ preventScroll: true });
+      }
+      return;
+    }
+
+    if (prevPanel !== null) {
+      subReturnFocus.current = null;
+      const target = returnFocus.current;
+      returnFocus.current = null;
+      if (target && target.isConnected && !(target as HTMLButtonElement).disabled) {
+        target.focus({ preventScroll: true });
+      } else if (screen !== 'PLAYING') {
+        const first = displayEl.current?.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? null;
+        activeItemRef.current = first;
+        first?.focus({ preventScroll: true });
+      }
+    }
+  }, [activePanel, panelDepth, screen]);
+
+  // Auto-focus first button on non-playing screens when no panel is open
+  useEffect(() => {
+    if (activePanel || screen === 'PLAYING' || screen === 'PAUSED') return;
+    const first = displayEl.current?.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? null;
+    activeItemRef.current = first;
+    first?.focus({ preventScroll: true });
+  }, [screen, activePanel]);
 
   async function toggleFullscreen() {
     if (fullscreenFallback) {
@@ -116,28 +223,75 @@ export function ConsoleShell({
     }
   }
 
-  function navigatePanel(direction: number) {
-    const items = Array.from(panelEl.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []);
-    if (items.length === 0) return;
-    const index = items.indexOf(document.activeElement as HTMLButtonElement);
-    items[(index + direction + items.length) % items.length].focus();
-  }
+  // Keyboard routing when a panel is open or on Title / Game Over / Ending
+  const keyActionRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  useEffect(() => {
+    keyActionRef.current = (event: KeyboardEvent) => {
+      if (boardInteractiveRef.current) return;
+      const key = event.key.toLowerCase();
+      const isInteractiveTarget = event.target instanceof HTMLElement && Boolean(event.target.closest('button, a, input, select'));
 
+      if (key === 'arrowup' || key === 'arrowleft' || key === 'w' || key === 'a') {
+        event.preventDefault();
+        navigateDisplay(-1);
+        return;
+      }
+      if (key === 'arrowdown' || key === 'arrowright' || key === 's' || key === 'd') {
+        event.preventDefault();
+        navigateDisplay(1);
+        return;
+      }
+      if (key === 'z') {
+        event.preventDefault();
+        if (!event.repeat) confirmDisplay();
+        return;
+      }
+      if (key === 'enter' || key === ' ') {
+        if (isInteractiveTarget) return;
+        event.preventDefault();
+        if (!event.repeat) confirmDisplay();
+        return;
+      }
+      if (key === 'escape' || key === 'backspace' || key === 'x' || key === 'b') {
+        if (!activePanelRef.current) return;
+        event.preventDefault();
+        if (!event.repeat) onBackPanel();
+        return;
+      }
+      if (key === 'p' && activePanelRef.current === 'start') {
+        event.preventDefault();
+        if (!event.repeat) onBackPanel();
+        return;
+      }
+      if (key === 'm' && onToggleMuteShortcut) {
+        if (!event.repeat) onToggleMuteShortcut();
+      }
+    };
+  });
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => keyActionRef.current(event);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Gamepad routing
   const gamepadAction = useRef<(key: string) => void>(() => {});
   useEffect(() => {
     gamepadAction.current = (key) => {
-      if (document.querySelector('[data-new-lolo-level-select]')) return;
-      if (key === 'START' || key === 'MENU') {
-        const next = key === 'MENU' ? 'settings' : 'pause';
-        if (panel === next) close();
-        else open(next);
+      if (key === 'MENU') {
+        onToggleMenu();
         return;
       }
-      if (panel) {
-        if (key === 'UP' || key === 'LEFT') navigatePanel(-1);
-        if (key === 'DOWN' || key === 'RIGHT') navigatePanel(1);
-        if (key === 'A' && panelEl.current?.contains(document.activeElement)) (document.activeElement as HTMLButtonElement).click();
-        if (key === 'B') close();
+      if (key === 'START') {
+        onToggleStart();
+        return;
+      }
+      if (!boardInteractiveRef.current) {
+        if (key === 'UP' || key === 'LEFT') navigateDisplay(-1);
+        if (key === 'DOWN' || key === 'RIGHT') navigateDisplay(1);
+        if (key === 'A') confirmDisplay();
+        if (key === 'B' && activePanelRef.current) onBackPanel();
         return;
       }
       if (key === 'A') onA();
@@ -154,10 +308,20 @@ export function ConsoleShell({
     let frame = 0;
     let previous = new Set<string>();
     let repeatAt = new Map<string, number>();
+    let lastInteractive = boardInteractiveRef.current;
+    let lastPanel = activePanelRef.current;
+
     function poll(now: number) {
       let pad: Gamepad | null | undefined;
       try { pad = navigator.getGamepads?.().find(candidate => candidate?.connected); }
       catch { return; }
+
+      if (lastInteractive !== boardInteractiveRef.current || lastPanel !== activePanelRef.current) {
+        lastInteractive = boardInteractiveRef.current;
+        lastPanel = activePanelRef.current;
+        repeatAt.clear();
+      }
+
       if (!document.hidden && pad) {
         const bindings = ['A', 'B', '', '', 'L', 'R', '', '', 'SELECT', 'START', '', '', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'MENU'];
         const pressed = new Set(bindings.filter((key, index) => key && pad.buttons[index]?.pressed));
@@ -189,59 +353,162 @@ export function ConsoleShell({
       className={`gba${fullscreenFallback ? ' pseudo' : ''}`}
       data-theme={theme}
       aria-label="Console NewLolo"
-      onKeyDown={(event) => {
-        if (!panel) return;
-        if (event.key === 'Escape') { event.preventDefault(); close(); }
-        if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-          event.preventDefault();
-          navigatePanel(event.key === 'ArrowDown' ? 1 : -1);
-        }
-      }}
     >
       <button type="button" className="gba-fullscreen" aria-label="Alternar tela cheia" onClick={toggleFullscreen}>⛶</button>
-      <div data-area="l"><button type="button" className="gba-ombro" aria-label="L: desfazer" disabled={Boolean(panel)} onClick={onUndo}>L</button></div>
-      <div data-area="r"><button type="button" className="gba-ombro" aria-label="R: reiniciar sala" disabled={Boolean(panel)} onClick={onRestart}>R</button></div>
+      <div data-area="l">
+        <button type="button" className="gba-ombro" aria-label="L: desfazer" disabled={!boardInteractive} onClick={onUndo}>L</button>
+      </div>
+      <div data-area="r">
+        <button type="button" className="gba-ombro" aria-label="R: reiniciar sala" disabled={!boardInteractive} onClick={onRestart}>R</button>
+      </div>
       <div data-area="screen">
         <div className="gba-tela">
           <div className="gba-lolo-status">{status}</div>
-          <div className="gba-lolo-board">{children}</div>
-          {showHint && <p className="gba-lolo-hint" role="status">{hint}</p>}
+          <div
+            ref={displayEl}
+            className="gba-lolo-board"
+            onFocusCapture={(event) => {
+              if (!activePanel && event.target instanceof HTMLButtonElement) {
+                activeItemRef.current = event.target;
+              }
+            }}
+          >
+            {children}
+          </div>
+          {showHint && boardInteractive && <p className="gba-lolo-hint" role="status">{hint}</p>}
+          {activePanel && (
+            <section
+              ref={panelEl}
+              className="gba-display-panel"
+              role="dialog"
+              aria-label={panelLabel ?? 'Menu do console'}
+              onFocusCapture={(event) => {
+                if (event.target instanceof HTMLButtonElement) {
+                  activeItemRef.current = event.target;
+                }
+              }}
+            >
+              {panelContent}
+              {activePanel === 'settings' && (
+                <>
+                  <h3>Cor do console</h3>
+                  <div className="gba-panel-grid-2">
+                    <button type="button" aria-pressed={!theme} onClick={() => chooseTheme()}>Azul</button>
+                    {themes.map(({ id, label }) => (
+                      <button type="button" key={id} aria-pressed={theme === id} onClick={() => chooseTheme(id)}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </section>
+          )}
         </div>
       </div>
       <div data-area="logo" className="gba-logo">NewLolo</div>
-      <div data-area="dpad"><div className="gba-dpad" role="group" aria-label="Direcional">
-        {directions.map(([direction, className, arrow, label]) => (
-          <button type="button" key={direction} className={className} aria-label={label} disabled={Boolean(panel)}
-            onPointerDown={event => startDirection(event, direction)} onPointerUp={stopDirection}
-            onPointerCancel={stopDirection} onLostPointerCapture={stopDirection}
-            onClick={event => { if (event.detail === 0) onMove(direction); }}>{arrow}</button>
-        ))}
-      </div></div>
-      <div data-area="ab"><div className="gba-ab">
-        <button type="button" className="b" aria-label={bLabel} disabled={Boolean(panel)} onClick={onB}>B</button>
-        <button type="button" className="a" aria-label="A: magia" disabled={Boolean(panel)} onClick={onA}>A</button>
-      </div></div>
+      <div data-area="dpad">
+        <div className="gba-dpad" role="group" aria-label="Direcional">
+          {directions.map(([direction, className, arrow, label]) => (
+            <button
+              type="button"
+              key={direction}
+              className={className}
+              aria-label={label}
+              onPointerDown={event => {
+                if (boardInteractive) startDirection(event, direction);
+              }}
+              onPointerUp={stopDirection}
+              onPointerCancel={stopDirection}
+              onLostPointerCapture={stopDirection}
+              onMouseDown={event => {
+                if (!boardInteractive) event.preventDefault();
+              }}
+              onClick={event => {
+                if (boardInteractive) {
+                  if (event.detail === 0) onMove(direction);
+                } else {
+                  navigateDisplay(direction === 'UP' || direction === 'LEFT' ? -1 : 1);
+                }
+              }}
+            >
+              {arrow}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div data-area="ab">
+        <div className="gba-ab">
+          <button
+            type="button"
+            className="b"
+            aria-label={hasPanel ? 'B: voltar ou fechar' : bLabel}
+            disabled={!boardInteractive && !hasPanel}
+            onMouseDown={event => {
+              if (!boardInteractive) event.preventDefault();
+            }}
+            onClick={() => {
+              if (boardInteractive) onB();
+              else if (hasPanel) onBackPanel();
+            }}
+          >
+            B
+          </button>
+          <button
+            type="button"
+            className="a"
+            aria-label={boardInteractive ? 'A: magia' : 'A: confirmar'}
+            onMouseDown={event => {
+              if (!boardInteractive) event.preventDefault();
+            }}
+            onClick={() => {
+              if (boardInteractive) onA();
+              else confirmDisplay();
+            }}
+          >
+            A
+          </button>
+        </div>
+      </div>
       <div data-area="menu" className="gba-peq">
-        <button type="button" aria-label="Abrir menu" aria-expanded={panel === 'settings'} onClick={event => panel === 'settings' ? close() : open('settings', event.currentTarget)}>☰</button>
+        <button
+          type="button"
+          aria-label="Abrir menu"
+          aria-expanded={activePanel === 'settings'}
+          onClick={event => {
+            if (!hasPanel) returnFocus.current = event.currentTarget;
+            onToggleMenu(event.currentTarget);
+          }}
+        >
+          ☰
+        </button>
         <span>MENU</span>
       </div>
       <div data-area="meta" className="gba-meta">
-        <div className="gba-peq"><button type="button" aria-label="Select: dica da sala" aria-expanded={showHint} disabled={Boolean(panel)} onClick={() => setShowHint(value => !value)} /><span>SELECT</span></div>
-        <div className="gba-peq"><button type="button" aria-label="Start: menu da partida" aria-expanded={panel === 'pause'} onClick={event => panel === 'pause' ? close() : open('pause', event.currentTarget)} /><span>START</span></div>
+        <div className="gba-peq">
+          <button
+            type="button"
+            aria-label="Select: dica da sala"
+            aria-expanded={showHint && boardInteractive}
+            disabled={!boardInteractive}
+            onClick={() => setShowHint(value => !value)}
+          />
+          <span>SELECT</span>
+        </div>
+        <div className="gba-peq">
+          <button
+            type="button"
+            aria-label="Start: menu da partida"
+            aria-expanded={activePanel === 'start'}
+            onClick={event => {
+              if (!hasPanel) returnFocus.current = event.currentTarget;
+              onToggleStart(event.currentTarget);
+            }}
+          />
+          <span>START</span>
+        </div>
       </div>
       <div data-area="spk" className="gba-spk" aria-hidden="true"><i /><i /><i /><i /><i /></div>
-      {panel && (
-        <section ref={panelEl} className="gba-menu" role="dialog" aria-label={panel === 'settings' ? 'Configurações' : 'Partida'}>
-          <h2>{panel === 'settings' ? 'Configurações' : 'Partida pausada'}</h2>
-          <button type="button" onClick={close}>Continuar</button>
-          {panel === 'settings' ? <>
-            {settings}
-            <h3>Cor do console</h3>
-            <button type="button" aria-pressed={!theme} onClick={() => chooseTheme()}>Azul</button>
-            {themes.map(({ id, label }) => <button type="button" key={id} aria-pressed={theme === id} onClick={() => chooseTheme(id)}>{label}</button>)}
-          </> : pauseActions}
-        </section>
-      )}
     </section>
   );
 }
