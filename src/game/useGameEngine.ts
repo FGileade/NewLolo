@@ -1472,6 +1472,7 @@ export function useGameEngine() {
       if (screenRef.current !== 'PLAYING') return;
 
       const key = e.key.toLowerCase();
+      if ((key === 'enter' || key === ' ') && e.target instanceof HTMLElement && e.target.closest('button, a, input, select')) return;
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
         e.preventDefault();
       }

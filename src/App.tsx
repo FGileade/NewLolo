@@ -9,12 +9,12 @@ import { useGameEngine } from './game/useGameEngine';
 import { HeroSkin, spriteAtlas } from './game/spriteAtlas';
 import { GameCanvas } from './components/GameCanvas';
 import { DioramaCanvas } from './components/DioramaCanvas';
-import { NESHud, GraphicsMode } from './components/NESHud';
-import { MobileControls } from './components/MobileControls';
+import type { GraphicsMode } from './components/NESHud';
+import { ConsoleShell } from './components/ConsoleShell';
+import { sound } from './game/sound';
 import { TitleScreen } from './components/TitleScreen';
 import { LevelSelectModal } from './components/LevelSelectModal';
 import { StoryModal } from './components/StoryModal';
-import { PauseModal } from './components/PauseModal';
 import { GameOverModal } from './components/GameOverModal';
 import { EndingScreen } from './components/EndingScreen';
 
@@ -44,6 +44,9 @@ export default function App() {
 
   const [showLevelSelect, setShowLevelSelect] = useState(false);
   const [showStory, setShowStory] = useState(false);
+  const [muted, setMuted] = useState(sound.getIsMuted());
+  const remainingHearts = hearts.filter(heart => !heart.collected).length;
+  const readyPower = Boolean(player.powerType && player.powerAvailable && !player.powerUsed);
   const [heroSkin, setHeroSkin] = useState<HeroSkin>(() => {
     try {
       const saved = localStorage.getItem(SKIN_STORAGE_KEY) as HeroSkin | null;
@@ -116,25 +119,35 @@ export default function App() {
 
       {/* ACTIVE PLAYING VIEW */}
       {(screen === 'PLAYING' || screen === 'PAUSED') && (
-        <div className="w-full max-w-lg flex flex-col items-center justify-center gap-2">
-          {/* HUD Status Header */}
-          <NESHud
-            currentLevel={currentLevel}
-            player={player}
-            hearts={hearts}
-            heroSkin={heroSkin}
-            graphicsMode={graphicsMode}
-            onToggleGraphicsMode={handleToggleGraphicsMode}
-            onResetRoom={resetRoom}
-            onUndo={undo}
-            onUsePower={useSpecialPower}
-            onPause={() => setScreen('PAUSED')}
-            crtEnabled={crtEnabled}
-            onToggleCrt={() => setCrtEnabled(prev => !prev)}
-          />
-
-          {/* Dedicated Playfield Canvas (3D ALBW Diorama or 2D GBA Pixel Art) */}
-          <div className="relative flex items-center justify-center">
+        <ConsoleShell
+          paused={screen === 'PAUSED'}
+          hint={currentLevel.hint}
+          status={<>
+            <span>M{currentLevel.world}-{currentLevel.roomNumber}</span>
+            <span>{remainingHearts} corações</span>
+            <span>{player.shots} magia</span>
+            <span>{player.lives} vidas</span>
+            <span>{player.score} pts</span>
+          </>}
+          settings={<>
+            <button type="button" aria-pressed={!muted} onClick={() => setMuted(sound.toggleMute())}>Áudio {muted ? 'desligado' : 'ligado'}</button>
+            <button type="button" onClick={handleToggleGraphicsMode}>Modo {graphicsMode === '3D_ALBW' ? '3D' : '2D'}</button>
+            {graphicsMode === '2D_GBA' && <button type="button" aria-pressed={crtEnabled} onClick={() => setCrtEnabled(value => !value)}>Efeito CRT</button>}
+          </>}
+          pauseActions={<>
+            <button type="button" onClick={resetRoom}>Reiniciar sala</button>
+            <button type="button" onClick={() => setShowLevelSelect(true)}>Escolher sala</button>
+            <button type="button" onClick={() => setScreen('TITLE')}>Tela inicial</button>
+          </>}
+          bLabel={readyPower ? 'B: usar poder especial' : 'B: reiniciar sala'}
+          onMove={movePlayer}
+          onA={shootMagic}
+          onB={readyPower ? useSpecialPower : resetRoom}
+          onUndo={undo}
+          onRestart={resetRoom}
+          onPause={() => setScreen('PAUSED')}
+          onResume={() => setScreen('PLAYING')}
+        >
             {graphicsMode === '3D_ALBW' ? (
               <DioramaCanvas liveRef={liveRef} heroSkin={heroSkin} />
             ) : (
@@ -161,19 +174,7 @@ export default function App() {
                 <span className="text-xs text-[#adbc3a] mt-1 font-bold">+500 PONTOS</span>
               </div>
             )}
-          </div>
-
-          {/* Virtual Handheld Controls - strictly outside and below canvas */}
-          <MobileControls
-            onMove={movePlayer}
-            onShoot={shootMagic}
-            onUsePower={useSpecialPower}
-            onReset={resetRoom}
-            onUndo={undo}
-            powerType={player.powerType}
-            powerAvailable={player.powerAvailable && !player.powerUsed}
-          />
-        </div>
+        </ConsoleShell>
       )}
 
       {/* GAME OVER SCREEN */}
@@ -195,21 +196,12 @@ export default function App() {
       )}
 
       {/* MODALS */}
-      {screen === 'PAUSED' && (
-        <PauseModal
-          onResume={() => setScreen('PLAYING')}
-          onResetRoom={resetRoom}
-          onOpenLevelSelect={() => setShowLevelSelect(true)}
-          onGoHome={() => setScreen('TITLE')}
-        />
-      )}
-
       {showLevelSelect && (
-        <LevelSelectModal
+        <div data-new-lolo-level-select><LevelSelectModal
           unlockedLevel={unlockedLevel}
           onSelectLevel={handleSelectLevel}
           onClose={() => setShowLevelSelect(false)}
-        />
+        /></div>
       )}
 
       {showStory && (
