@@ -1,13 +1,6 @@
 /**
  * ADVENTURES OF LOLO - ALBW 2.5D/3D DIORAMA CANVAS
  * Three.js r160+ PBR Diorama Renderer inspired by The Legend of Zelda: A Link Between Worlds
- *
- * Features:
- * - Signature ALBW ~62° tilted diorama perspective with subtle exponential camera sway
- * - ACES Filmic tone mapping + RoomEnvironment PMREM studio reflections
- * - Warm sunlit 3-point lighting with tight PCFSoftShadowMap & dynamic treasure/magic lights
- * - Composite 3-12 part procedural 3D characters, enemies, chests, hearts, and animated water/lava
- * - Software-WebGL guard with fence-sync afterDraw pacing & zero per-frame allocations
  */
 
 import React, { useEffect, useRef } from 'react';
@@ -29,6 +22,9 @@ import {
   createEnemyContainer,
   createMagicShotMesh,
   createFireballMesh,
+  INK_EDGE_MAT,
+  addInkOutline,
+  addEdgeCreases,
   disposeObject3D
 } from '../game/dioramaAssets';
 
@@ -82,14 +78,20 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
     if (!container) return;
 
     const isSoftwareGl = detectSoftwareWebGL();
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
-      powerPreference: 'high-performance'
-    });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: !isSoftwareGl,
+        powerPreference: 'high-performance'
+      });
+    } catch {
+      return;
+    }
+
+    const pixelRatio = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.setPixelRatio(pixelRatio);
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -101,25 +103,38 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
+    // Protect against mobile tab-switch WebGL context loss
+    let contextLost = false;
+    const handleContextLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+    };
+    const handleContextRestored = () => {
+      contextLost = false;
+    };
+    renderer.domElement.addEventListener('webglcontextlost', handleContextLost, false);
+    renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored, false);
+
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
-    // Scene & Studio Environment Map (PMREM RoomEnvironment)
+    // Scene & Neutral Environment Map (subtle reflection fill without tint or glare)
     const scene = new THREE.Scene();
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const envTarget = pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
     scene.environment = envTarget.texture;
+    scene.environmentIntensity = 0.25;
     pmremGenerator.dispose();
 
-    // Signature A Link Between Worlds ~62° tilted diorama camera
-    const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 80);
-    camera.position.set(0, 17.8, 9.8);
-    camera.lookAt(0, -0.35, 0.45);
+    // Signature A Link Between Worlds ~62° tilted diorama camera (frames all 13x13 cleanly!)
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 80);
+    camera.position.set(0, 19.8, 10.6);
+    camera.lookAt(0, -0.25, 0.25);
 
-    // 3-Point Warm/Cool Sunlit Lighting Rig
-    const hemiLight = new THREE.HemisphereLight(0x9cd8ff, 0x8f6642, 1.05);
+    // Clean Neutral Daylight Rig (no warm tint, no blue shadow tint, no golden rim)
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x555555, 0.7);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff2d6, 2.3);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.2);
     keyLight.position.set(7.5, 16, 8.5);
     keyLight.castShadow = !isSoftwareGl;
     keyLight.shadow.mapSize.set(1024, 1024);
@@ -133,15 +148,6 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
     keyLight.shadow.normalBias = 0.02;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xffd58a, 0.75);
-    rimLight.position.set(-8, 8, -9);
-    scene.add(rimLight);
-
-    // Dynamic accent point light (follows open Chest Jewel or active Magic Shot!)
-    const accentLight = new THREE.PointLight(0x5ae8ff, 0, 5.5, 2);
-    accentLight.position.set(0, 1.4, 0);
-    scene.add(accentLight);
-
     // Scene Sub-Groups
     const terrainGroup = new THREE.Group();
     const dynamicGroup = new THREE.Group();
@@ -152,9 +158,9 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
     const reticleMesh = new THREE.Mesh(
       new THREE.RingGeometry(0.32, 0.48, 4),
       new THREE.MeshBasicMaterial({
-        color: 0xffe18d,
+        color: 0xffe88c,
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.9,
         side: THREE.DoubleSide
       })
     );
@@ -164,38 +170,16 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
     reticleMesh.visible = false;
     scene.add(reticleMesh);
 
-    // Laser Beam cylinder (reused cleanly)
-    const laserMat = new THREE.MeshBasicMaterial({ color: 0xff2b4e, transparent: true, opacity: 0.92 });
+    // Laser Beam cylinder
+    const laserMat = new THREE.MeshBasicMaterial({ color: 0xff2b55, transparent: true, opacity: 0.94 });
     const laserCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const laserGroup = new THREE.Group();
-    const laserOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1, 8), laserMat);
-    const laserInner = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 8), laserCoreMat);
+    const laserOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 1, 8), laserMat);
+    const laserInner = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 1, 8), laserCoreMat);
     laserGroup.add(laserOuter);
     laserGroup.add(laserInner);
     laserGroup.visible = false;
     scene.add(laserGroup);
-
-    // Ambient Sunlit Fireflies / Floating Motes
-    const moteCount = 32;
-    const motePositions = new Float32Array(moteCount * 3);
-    const moteSeeds = new Float32Array(moteCount);
-    for (let i = 0; i < moteCount; i++) {
-      motePositions[i * 3] = (Math.random() - 0.5) * 13;
-      motePositions[i * 3 + 1] = 0.5 + Math.random() * 2.6;
-      motePositions[i * 3 + 2] = (Math.random() - 0.5) * 13;
-      moteSeeds[i] = Math.random() * Math.PI * 2;
-    }
-    const moteGeo = new THREE.BufferGeometry();
-    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions, 3));
-    const moteMat = new THREE.PointsMaterial({
-      color: 0xffe699,
-      size: 0.15,
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false
-    });
-    const motes = new THREE.Points(moteGeo, moteMat);
-    scene.add(motes);
 
     // Tracked Dynamic Meshes
     let currentTheme: WorldTheme | null = null;
@@ -213,6 +197,7 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
     const enemyMeshes = new Map<string, THREE.Group>();
     const magicShotMesh = createMagicShotMesh();
     scene.add(magicShotMesh);
+
     const fireballPool: THREE.Group[] = [];
     for (let i = 0; i < 6; i++) {
       const fb = createFireballMesh();
@@ -220,6 +205,10 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
       scene.add(fb);
       fireballPool.push(fb);
     }
+
+    let prevPlayerDead = false;
+    let prevPlayerX = 0;
+    let prevPlayerY = 0;
 
     const rebuildTerrain = (state: LiveRenderState) => {
       disposeObject3D(terrainGroup);
@@ -233,23 +222,15 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
 
         const vis = WORLD_VISUALS[theme];
         scene.background = new THREE.Color(vis.bgHex);
-        scene.fog = new THREE.FogExp2(vis.fogHex, 0.022);
-        keyLight.color.setHex(vis.keyLightHex);
-        keyLight.intensity = vis.keyIntensity;
-        hemiLight.color.setHex(vis.hemiSkyHex);
-        hemiLight.groundColor.setHex(vis.hemiGroundHex);
-        hemiLight.intensity = vis.hemiIntensity;
-        rimLight.color.setHex(vis.rimHex);
-        moteMat.color.setHex(vis.accentParticle);
       }
 
       const pack = texPack;
       const vis = WORLD_VISUALS[theme];
 
-      // 1. Sculpted Diorama Plinth / Base Skirt underneath the 13x13 board
+      // 1. Sculpted Diorama Plinth Skirt
       const plinth = new THREE.Mesh(
         new THREE.BoxGeometry(13.6, 0.9, 13.6),
-        new THREE.MeshStandardMaterial({ color: vis.wallMortar, roughness: 0.9 })
+        new THREE.MeshStandardMaterial({ color: vis.wallMortar, roughness: 0.88 })
       );
       plinth.position.set(0, -0.5, 0);
       plinth.receiveShadow = true;
@@ -257,37 +238,46 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
 
       // 2. Shared Floor & Wall Materials
       const wallMats = [
-        new THREE.MeshStandardMaterial({ map: pack.wallSide, roughness: 0.72 }),
-        new THREE.MeshStandardMaterial({ map: pack.wallSide, roughness: 0.72 }),
-        new THREE.MeshStandardMaterial({ map: pack.wallTop, roughness: 0.65 }),
+        new THREE.MeshStandardMaterial({ map: pack.wallSide, roughness: 0.68 }),
+        new THREE.MeshStandardMaterial({ map: pack.wallSide, roughness: 0.68 }),
+        new THREE.MeshStandardMaterial({ map: pack.wallTop, roughness: 0.6 }),
         new THREE.MeshStandardMaterial({ map: pack.wallSide, roughness: 0.85 }),
-        new THREE.MeshStandardMaterial({ map: pack.wallSide, roughness: 0.72 }),
-        new THREE.MeshStandardMaterial({ map: pack.wallSide, roughness: 0.72 })
+        new THREE.MeshStandardMaterial({ map: pack.wallSide, roughness: 0.68 }),
+        new THREE.MeshStandardMaterial({ map: pack.wallSide, roughness: 0.68 })
       ];
       const floorGeo = new THREE.BoxGeometry(1, 0.14, 1);
       const wallGeo = new THREE.BoxGeometry(1, 0.96, 1);
       const perimWallGeo = new THREE.BoxGeometry(1, 1.08, 1);
+      // Cutaway lower south parapet so Row 10 is 100% unobstructed from the tilted 3D camera!
+      const southParapetGeo = new THREE.BoxGeometry(1, 0.42, 1);
+      const carpetGeo = new THREE.BoxGeometry(0.76, 0.03, 1);
+      const goldEdgeGeo = new THREE.BoxGeometry(0.84, 0.02, 1);
+      const wallEdgeGeo = new THREE.EdgesGeometry(wallGeo, 25);
+      const perimWallEdgeGeo = new THREE.EdgesGeometry(perimWallGeo, 25);
+      const southParapetEdgeGeo = new THREE.EdgesGeometry(southParapetGeo, 25);
 
-      const floorMat = new THREE.MeshStandardMaterial({ map: pack.floor, roughness: 0.78 });
-      const grassMat = new THREE.MeshStandardMaterial({ map: pack.grass, roughness: 0.82 });
-      const sandMat = new THREE.MeshStandardMaterial({ map: pack.sand, roughness: 0.92 });
+      const floorMat = new THREE.MeshStandardMaterial({ map: pack.floor, roughness: 0.74 });
+      const grassMat = new THREE.MeshStandardMaterial({ map: pack.grass, roughness: 0.78 });
+      const sandMat = new THREE.MeshStandardMaterial({ map: pack.sand, roughness: 0.9 });
       const waterMat = new THREE.MeshPhysicalMaterial({
         map: pack.water,
-        roughness: 0.14,
+        roughness: 0.1,
         metalness: 0.08,
-        clearcoat: 0.9,
-        clearcoatRoughness: 0.12
+        clearcoat: 0.95,
+        clearcoatRoughness: 0.08
       });
       const lavaMat = new THREE.MeshStandardMaterial({
         map: pack.lava,
-        emissive: 0xff4512,
-        emissiveIntensity: 0.55,
-        roughness: 0.35
+        emissive: 0xcc3a14,
+        emissiveIntensity: 0.3,
+        roughness: 0.4
       });
-      const woodMat = new THREE.MeshStandardMaterial({ map: pack.wood, roughness: 0.68 });
-      const arrowMat = new THREE.MeshStandardMaterial({ map: pack.arrow, roughness: 0.52, metalness: 0.25 });
+      const woodMat = new THREE.MeshStandardMaterial({ map: pack.wood, roughness: 0.64 });
+      const arrowMat = new THREE.MeshStandardMaterial({ map: pack.arrow, roughness: 0.48, metalness: 0.28 });
+      const carpetMat = new THREE.MeshStandardMaterial({ color: 0xd92647, roughness: 0.8 });
+      const goldEdgeMat = new THREE.MeshStandardMaterial({ color: 0xf7c954, roughness: 0.3, metalness: 0.75 });
 
-      // 3. Outer 13x13 Castle Perimeter Walls + Ornate Exit Door at (0, -6)
+      // 3. Outer 13x13 Castle Perimeter Walls + Ornate Exit Door
       for (let c = -6; c <= 6; c++) {
         for (let r = -6; r <= 6; r++) {
           const isBorder = Math.abs(c) === 6 || Math.abs(r) === 6;
@@ -296,6 +286,17 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
           if (r === -6 && c === 0) {
             exitDoorMesh = createExitDoorModel(theme);
             exitDoorMesh.position.set(0, 0, -6);
+            // Preserve gate open state when terrain rebuilds mid-room (e.g. after Special Power)
+            if (state.chest.isCollected) {
+              const { gateLeft, gateRight, portalGlow } = exitDoorMesh.userData as {
+                gateLeft: THREE.Group;
+                gateRight: THREE.Group;
+                portalGlow: THREE.Mesh;
+              };
+              gateLeft.rotation.y = -Math.PI * 0.55;
+              gateRight.rotation.y = Math.PI * 0.55;
+              portalGlow.visible = true;
+            }
             terrainGroup.add(exitDoorMesh);
 
             const threshold = new THREE.Mesh(floorGeo, floorMat);
@@ -303,10 +304,14 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
             threshold.receiveShadow = true;
             terrainGroup.add(threshold);
           } else {
-            const w = new THREE.Mesh(perimWallGeo, wallMats);
-            w.position.set(c, 0.5, r);
+            const isSouthCutaway = r === 6 && Math.abs(c) < 6;
+            const w = new THREE.Mesh(isSouthCutaway ? southParapetGeo : perimWallGeo, wallMats);
+            w.position.set(c, isSouthCutaway ? 0.17 : 0.5, r);
             w.castShadow = true;
             w.receiveShadow = true;
+            const wEdges = new THREE.LineSegments(isSouthCutaway ? southParapetEdgeGeo : perimWallEdgeGeo, INK_EDGE_MAT);
+            wEdges.scale.setScalar(1.006);
+            w.add(wEdges);
             terrainGroup.add(w);
           }
         }
@@ -339,26 +344,28 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
             if (tile === 'BRIDGE_H') bridge.rotation.y = Math.PI / 2;
             bridge.receiveShadow = true;
             bridge.castShadow = true;
+            addInkOutline(bridge, 0.018);
+            addEdgeCreases(bridge, 24);
             terrainGroup.add(bridge);
             continue;
           }
 
-          // Base walkable floor tile
           const baseMat = tile === 'GRASS' ? grassMat : tile === 'SAND' ? sandMat : floorMat;
           const base = new THREE.Mesh(floorGeo, baseMat);
           base.position.set(wx, tile === 'GRASS' ? -0.04 : -0.07, wz);
           base.receiveShadow = true;
           terrainGroup.add(base);
 
-          // Royal Crimson Carpet Runner in World 5 center column
+          // Royal Crimson & Gold Carpet Runner in World 5 center column (shared geometry/materials)
           if (theme === 'SHADOW_TOWER' && c === 5 && tile === 'EMPTY') {
-            const carpet = new THREE.Mesh(
-              new THREE.BoxGeometry(0.76, 0.03, 1),
-              new THREE.MeshStandardMaterial({ color: 0xc92641, roughness: 0.85 })
-            );
+            const carpet = new THREE.Mesh(carpetGeo, carpetMat);
             carpet.position.set(wx, 0.015, wz);
             carpet.receiveShadow = true;
             terrainGroup.add(carpet);
+
+            const goldEdge = new THREE.Mesh(goldEdgeGeo, goldEdgeMat);
+            goldEdge.position.set(wx, 0.01, wz);
+            terrainGroup.add(goldEdge);
           }
 
           if (tile === 'WALL') {
@@ -366,11 +373,13 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
             wall.position.set(wx, 0.48, wz);
             wall.castShadow = true;
             wall.receiveShadow = true;
+            const wallEdges = new THREE.LineSegments(wallEdgeGeo, INK_EDGE_MAT);
+            wallEdges.scale.setScalar(1.006);
+            wall.add(wallEdges);
             terrainGroup.add(wall);
           } else if (tile === 'TREE') {
             const tree = createTreeModel(theme);
             tree.position.set(wx, 0, wz);
-            // Subtle organic scale variation per tile
             const s = 0.94 + ((c * 7 + r * 13) % 5) * 0.03;
             tree.scale.setScalar(s);
             terrainGroup.add(tree);
@@ -386,6 +395,8 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
             else if (tile === 'ARROW_DOWN') plate.rotation.y = Math.PI;
             else if (tile === 'ARROW_LEFT') plate.rotation.y = Math.PI / 2;
             plate.receiveShadow = true;
+            addInkOutline(plate, 0.016);
+            addEdgeCreases(plate, 24);
             terrainGroup.add(plate);
           }
         }
@@ -404,7 +415,6 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
         currentTheme = state.currentLevel.theme;
       }
 
-      // 1. Hero Lolo
       loloMesh = createLoloModel(heroSkinRef.current);
       builtSkin = heroSkinRef.current;
       loloYaw = DIR_TO_YAW[state.player.dir];
@@ -412,12 +422,10 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
       loloMesh.rotation.y = loloYaw;
       dynamicGroup.add(loloMesh);
 
-      // 2. Treasure Chest
       chestMesh = createChestModel();
       chestMesh.position.set(state.chest.x - 5, 0, state.chest.y - 5);
       dynamicGroup.add(chestMesh);
 
-      // 3. Hearts
       state.hearts.forEach(h => {
         const hm = createHeartModel(h.shotsGranted > 0);
         hm.position.set(h.x - 5, 0, h.y - 5);
@@ -425,7 +433,6 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
         heartMeshes.set(h.id, hm);
       });
 
-      // 4. Pushable Emerald Blocks
       state.emeralds.forEach(e => {
         const em = createEmeraldBlockModel(texPack!.wood);
         em.position.set(e.renderX - 5, 0, e.renderY - 5);
@@ -433,14 +440,17 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
         emeraldMeshes.set(e.id, em);
       });
 
-      // 5. Enemies
       state.enemies.forEach(en => {
-        const container = createEnemyContainer(en.type, texPack!.wood);
-        container.position.set(en.renderX - 5, 0, en.renderY - 5);
-        container.rotation.y = DIR_TO_YAW[en.dir];
-        dynamicGroup.add(container);
-        enemyMeshes.set(en.id, container);
+        const cont = createEnemyContainer(en.type, texPack!.wood);
+        cont.position.set(en.renderX - 5, 0, en.renderY - 5);
+        cont.rotation.y = DIR_TO_YAW[en.dir];
+        dynamicGroup.add(cont);
+        enemyMeshes.set(en.id, cont);
       });
+
+      prevPlayerDead = state.player.isDead;
+      prevPlayerX = state.player.renderX;
+      prevPlayerY = state.player.renderY;
     };
 
     // Initial Build
@@ -493,6 +503,12 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
     const tick = () => {
       if (disposed) return;
 
+      if (contextLost) {
+        if (!isSoftwareGl) frameId = requestAnimationFrame(tick);
+        else frameId = window.setTimeout(tick, 120);
+        return;
+      }
+
       const now = performance.now();
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
@@ -500,18 +516,30 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
 
       const s = liveRef.current;
 
-      // Check for Level Change, Grid Modification (Hammer/Bridge/Arrow), or Skin Change
+      // Detect Level Change, Entity Mismatch, Same-Room Restart, Grid Modification, or Hero Skin Change
       const gridSig = s.grid.map(r => r.join(',')).join('|');
-      if (s.currentLevel.id !== builtLevelId) {
+      const entityMismatch =
+        heartMeshes.size !== s.hearts.length ||
+        emeraldMeshes.size !== s.emeralds.length ||
+        enemyMeshes.size !== s.enemies.length;
+
+      if (s.currentLevel.id !== builtLevelId || entityMismatch) {
         builtLevelId = s.currentLevel.id;
         builtGridSig = gridSig;
         rebuildTerrain(s);
         rebuildEntities(s);
       } else {
+        const playerJumped =
+          Math.abs(s.player.renderX - prevPlayerX) + Math.abs(s.player.renderY - prevPlayerY) > 1.6;
+        const respawnedFromDeath = prevPlayerDead && !s.player.isDead;
+        if (respawnedFromDeath || playerJumped) {
+          loloYaw = DIR_TO_YAW[s.player.dir];
+        }
         if (gridSig !== builtGridSig) {
           builtGridSig = gridSig;
           rebuildTerrain(s);
         }
+
         if (heroSkinRef.current !== builtSkin && loloMesh) {
           dynamicGroup.remove(loloMesh);
           disposeObject3D(loloMesh);
@@ -520,25 +548,27 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
           dynamicGroup.add(loloMesh);
         }
       }
+      prevPlayerDead = s.player.isDead;
+      prevPlayerX = s.player.renderX;
+      prevPlayerY = s.player.renderY;
 
       // 1. Animate Flowing Water & Lava UV scrolling
       if (texPack) {
-        texPack.water.offset.x = (t * 0.12) % 1;
-        texPack.water.offset.y = Math.sin(t * 0.8) * 0.04;
-        texPack.lava.offset.x = (t * 0.07) % 1;
-        texPack.lava.offset.y = (t * 0.04) % 1;
+        texPack.water.offset.x = (t * 0.14) % 1;
+        texPack.water.offset.y = Math.sin(t * 0.9) * 0.045;
+        texPack.lava.offset.x = (t * 0.08) % 1;
+        texPack.lava.offset.y = (t * 0.045) % 1;
       }
 
-      // 2. Sync Lolo position, smooth yaw, walk bounce, death tilt & victory hop
+      // 2. Sync Lolo + Gentle Camera Sway
       if (loloMesh) {
         const lx = s.player.renderX - 5;
         const lz = s.player.renderY - 5;
-        const onRaft =
-          s.player.y >= 0 &&
-          s.player.y < 11 &&
-          s.player.x >= 0 &&
-          s.player.x < 11 &&
-          s.grid[s.player.y][s.player.x] === 'WATER';
+        const playerTile =
+          s.player.y >= 0 && s.player.y < 11 && s.player.x >= 0 && s.player.x < 11
+            ? s.grid[s.player.y][s.player.x]
+            : null;
+        const onRaft = playerTile === 'WATER' || playerTile === 'LAVA';
 
         const baseY = onRaft ? 0.16 + Math.sin(t * 4) * 0.03 : 0;
         const bounce = s.player.isVictory
@@ -554,7 +584,6 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
         loloMesh.rotation.y = loloYaw;
         loloMesh.rotation.z = s.player.isDead ? Math.PI * 0.55 : 0;
 
-        // Subtle boot stride animation
         const { leftBoot, rightBoot } = loloMesh.userData as { leftBoot?: THREE.Mesh; rightBoot?: THREE.Mesh };
         if (leftBoot && rightBoot) {
           const stride = s.player.isMoving ? Math.sin(t * 22) * 0.09 : 0;
@@ -562,15 +591,15 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
           rightBoot.position.z = 0.06 - stride;
         }
 
-        // Gentle ALBW diorama camera tilt-sway following Lolo subtly
-        const targetCamX = THREE.MathUtils.clamp(lx * 0.11, -0.55, 0.55);
-        const targetCamZ = 9.75 + THREE.MathUtils.clamp(lz * 0.08, -0.35, 0.35);
+        const targetCamX = THREE.MathUtils.clamp(lx * 0.08, -0.35, 0.35);
+        const targetCamZ = 10.6 + THREE.MathUtils.clamp(lz * 0.05, -0.22, 0.22);
         camera.position.x = THREE.MathUtils.damp(camera.position.x, targetCamX, 4.5, dt);
+        camera.position.y = 19.8;
         camera.position.z = THREE.MathUtils.damp(camera.position.z, targetCamZ, 4.5, dt);
-        camera.lookAt(camera.position.x * 0.25, -0.35, 0.45);
+        camera.lookAt(camera.position.x * 0.2, -0.25, 0.25);
       }
 
-      // 3. Sync Hearts
+      // 5. Sync Hearts
       s.hearts.forEach(h => {
         const hm = heartMeshes.get(h.id);
         if (!hm) return;
@@ -581,42 +610,32 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
             magicRing?: THREE.Mesh | null;
           };
           if (heartMesh) {
-            heartMesh.rotation.y = t * 2.1 + h.x;
-            heartMesh.position.y = 0.44 + Math.sin(t * 3.6 + h.x + h.y) * 0.07;
+            heartMesh.rotation.y = t * 2.2 + h.x;
+            heartMesh.position.y = 0.45 + Math.sin(t * 3.8 + h.x + h.y) * 0.08;
           }
           if (magicRing) {
-            magicRing.rotation.z = t * 3.2;
+            magicRing.rotation.z = t * 3.4;
           }
         }
       });
 
-      // 4. Sync Emerald Push-Blocks
+      // 6. Sync Emerald Push-Blocks
       s.emeralds.forEach(e => {
         const em = emeraldMeshes.get(e.id);
-        if (em) {
-          em.position.set(e.renderX - 5, 0, e.renderY - 5);
-        }
+        if (em) em.position.set(e.renderX - 5, 0, e.renderY - 5);
       });
 
-      // 5. Sync Treasure Chest Lid & Floating Jewel + Exit Door Gates
-      let lightActive = false;
+      // 7. Sync Treasure Chest & Exit Door
       if (chestMesh) {
-        const { lidPivot, jewel } = chestMesh.userData as {
-          lidPivot: THREE.Group;
-          jewel: THREE.Mesh;
-        };
+        const { lidPivot, jewel } = chestMesh.userData as { lidPivot: THREE.Group; jewel: THREE.Mesh };
         const targetLid = s.chest.isOpen ? -Math.PI * 0.62 : 0;
         lidPivot.rotation.x = THREE.MathUtils.damp(lidPivot.rotation.x, targetLid, 8, dt);
 
         const showJewel = s.chest.isOpen && !s.chest.isCollected;
         jewel.visible = showJewel;
         if (showJewel) {
-          jewel.rotation.y = t * 2.8;
-          jewel.position.y = 0.78 + Math.sin(t * 4.5) * 0.09;
-          accentLight.color.setHex(0x4ae8ff);
-          accentLight.intensity = 3.2;
-          accentLight.position.set(s.chest.x - 5, 1.35, s.chest.y - 5);
-          lightActive = true;
+          jewel.rotation.y = t * 3.0;
+          jewel.position.y = 0.8 + Math.sin(t * 4.5) * 0.1;
         }
       }
 
@@ -632,18 +651,18 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
         portalGlow.visible = s.chest.isCollected;
       }
 
-      // 6. Sync Enemies (Normal / Egg / Floating Raft / Sleeping Leeper / Rolling Alma)
+      // 8. Sync Enemies
       s.enemies.forEach(en => {
-        const container = enemyMeshes.get(en.id);
-        if (!container) return;
+        const cont = enemyMeshes.get(en.id);
+        if (!cont) return;
 
         if (en.vanished || en.isFlownAway) {
-          container.visible = false;
+          cont.visible = false;
           return;
         }
-        container.visible = true;
+        cont.visible = true;
 
-        const { bodyGroup, eggGroup, raftGroup } = container.userData as {
+        const { bodyGroup, eggGroup, raftGroup } = cont.userData as {
           bodyGroup: THREE.Group;
           eggGroup: THREE.Group;
           raftGroup: THREE.Group;
@@ -657,19 +676,16 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
           eggGroup.visible = false;
           raftGroup.visible = true;
           const bob = Math.sin(t * 4.5 + en.x) * 0.04;
-          // Blink warning during final 3 seconds before sinking!
-          if (en.eggWobble && Math.sin(t * 22) < 0) {
-            raftGroup.visible = false;
-          }
-          container.position.set(ex, -0.05 + bob, ez);
-          container.rotation.set(0, 0, 0);
+          if (en.eggWobble && Math.sin(t * 22) < 0) raftGroup.visible = false;
+          cont.position.set(ex, -0.05 + bob, ez);
+          cont.rotation.set(0, 0, 0);
         } else if (en.isEgg) {
           bodyGroup.visible = false;
           raftGroup.visible = false;
           eggGroup.visible = true;
           const wob = en.eggWobble ? Math.sin(t * 28) * 0.16 : 0;
-          container.position.set(ex, 0, ez);
-          container.rotation.set(0, 0, wob);
+          cont.position.set(ex, 0, ez);
+          cont.rotation.set(0, 0, wob);
         } else {
           bodyGroup.visible = true;
           eggGroup.visible = false;
@@ -680,15 +696,20 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
           else if (en.type === 'LEEPER' && !en.isSleepingObstacle) hoverY = Math.abs(Math.sin(t * 6 + en.startX)) * 0.16;
           else if ((en.type === 'SKULL' || en.type === 'GOLG') && en.isAwake) hoverY = Math.sin(t * 10) * 0.04;
 
-          container.position.set(ex, hoverY, ez);
-          container.rotation.z = 0;
+          cont.position.set(ex, hoverY, ez);
+          cont.rotation.z = 0;
 
-          if (en.type === 'ALMA' && en.isRolling) {
-            container.rotation.y = DIR_TO_YAW[en.dir];
-            bodyGroup.rotation.x = t * 14;
+          if (en.type === 'ALMA') {
+            const rollPivot = bodyGroup.userData.rollPivot as THREE.Group | undefined;
+            if (en.isRolling) {
+              cont.rotation.y = DIR_TO_YAW[en.dir];
+              if (rollPivot) rollPivot.rotation.x = t * 14;
+            } else {
+              if (rollPivot) rollPivot.rotation.x = 0;
+              cont.rotation.y = shortestAngleLerp(cont.rotation.y, DIR_TO_YAW[en.dir], Math.min(1, dt * 12));
+            }
           } else {
-            bodyGroup.rotation.x = 0;
-            container.rotation.y = shortestAngleLerp(container.rotation.y, DIR_TO_YAW[en.dir], Math.min(1, dt * 12));
+            cont.rotation.y = shortestAngleLerp(cont.rotation.y, DIR_TO_YAW[en.dir], Math.min(1, dt * 12));
           }
 
           if (en.type === 'GOLG' && bodyGroup.userData.flameTip) {
@@ -699,7 +720,7 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
 
           if (en.type === 'SKULL' && bodyGroup.userData.socketMat) {
             const sm = bodyGroup.userData.socketMat as THREE.MeshStandardMaterial;
-            sm.emissiveIntensity = en.isAwake ? 1.4 : 0.15;
+            sm.emissiveIntensity = en.isAwake ? 0.45 : 0.1;
           }
 
           if (en.type === 'LEEPER' && bodyGroup.userData.sleepRing) {
@@ -710,39 +731,29 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
         }
       });
 
-      // 7. Sync Magic Shot
+      // 9. Sync Magic Shot
       if (s.magicShot && s.magicShot.active) {
         magicShotMesh.visible = true;
         magicShotMesh.position.set(s.magicShot.x - 5, 0.45, s.magicShot.y - 5);
         magicShotMesh.rotation.y = t * 14;
-        accentLight.color.setHex(0x66e8ff);
-        accentLight.intensity = 3.5;
-        accentLight.position.set(s.magicShot.x - 5, 0.85, s.magicShot.y - 5);
-        lightActive = true;
       } else {
         magicShotMesh.visible = false;
       }
 
-      // 8. Sync Golg Fireballs
+      // 10. Sync Golg Fireballs
       for (let i = 0; i < fireballPool.length; i++) {
         const fbData = s.fireballs[i];
         const fbMesh = fireballPool[i];
         if (fbData && fbData.active) {
           fbMesh.visible = true;
           fbMesh.position.set(fbData.x - 5, 0.45, fbData.y - 5);
-          fbMesh.scale.setScalar(1 + Math.sin(t * 24 + i) * 0.15);
-          if (!lightActive) {
-            accentLight.color.setHex(0xff7226);
-            accentLight.intensity = 3.4;
-            accentLight.position.set(fbData.x - 5, 0.9, fbData.y - 5);
-            lightActive = true;
-          }
+          fbMesh.scale.setScalar(1 + Math.sin(t * 24 + i) * 0.16);
         } else {
           fbMesh.visible = false;
         }
       }
 
-      // 9. Sync Medusa Laser Beam
+      // 11. Sync Medusa Laser Beam
       if (s.laserBeam && s.laserBeam.active) {
         _vStart.set(s.laserBeam.startX - 5, 0.5, s.laserBeam.startY - 5);
         _vEnd.set(s.laserBeam.endX - 5, 0.5, s.laserBeam.endY - 5);
@@ -756,20 +767,11 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
         laserGroup.position.copy(_vMid);
         laserGroup.quaternion.copy(_quat);
         laserGroup.scale.set(1, len, 1);
-
-        accentLight.color.setHex(0xff2b4e);
-        accentLight.intensity = 4.5;
-        accentLight.position.copy(_vMid).setY(1.0);
-        lightActive = true;
       } else {
         laserGroup.visible = false;
       }
 
-      if (!lightActive) {
-        accentLight.intensity = 0;
-      }
-
-      // 10. Sync Special Power Target Reticle
+      // 12. Special Power Reticle
       reticleMesh.visible = false;
       if (s.player.powerAvailable && !s.player.powerUsed && s.player.powerType && !s.player.isDead && !s.player.isVictory) {
         const dx = s.player.dir === 'RIGHT' ? 1 : s.player.dir === 'LEFT' ? -1 : 0;
@@ -790,16 +792,7 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
         }
       }
 
-      // 11. Drift Ambient Fireflies / Leaves softly
-      const posAttr = moteGeo.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < moteCount; i++) {
-        let my = posAttr.getY(i) + dt * 0.22;
-        if (my > 3.2) my = 0.4;
-        const mx = posAttr.getX(i) + Math.sin(t * 0.9 + moteSeeds[i]) * dt * 0.18;
-        posAttr.setXYZ(i, mx, my, posAttr.getZ(i));
-      }
-      posAttr.needsUpdate = true;
-
+      // Standard Native Hardware MSAA Render
       renderer.render(scene, camera);
 
       if (isSoftwareGl) {
@@ -820,6 +813,8 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
       resizeObserver.disconnect();
+      renderer.domElement.removeEventListener('webglcontextlost', handleContextLost, false);
+      renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored, false);
 
       disposeObject3D(terrainGroup);
       disposeObject3D(dynamicGroup);
@@ -828,8 +823,6 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
       fireballPool.forEach(disposeObject3D);
       reticleMesh.geometry.dispose();
       (reticleMesh.material as THREE.Material).dispose();
-      moteGeo.dispose();
-      moteMat.dispose();
       if (texPack) texPack.dispose();
       envTarget.dispose();
       renderer.dispose();
