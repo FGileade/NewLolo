@@ -228,15 +228,15 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     worldName: 'O Castelo Esmeralda',
     name: 'A Galeria dos Espelhos',
     subtitle: 'Fogo Cruzado',
-    hint: 'Atenção: árvores NÃO bloqueiam o raio da Medusa! Use blocos sólidos para proteger a passagem central.',
+    hint: 'Atenção: árvores NÃO bloqueiam o raio da Medusa! Use os 2 blocos de baixo para proteger a passagem central e os de cima para bloquear as colunas laterais.',
     theme: 'CASTLE',
     grid: gridFromAscii([
       '...........',
       '...........',
       '..#.....#..',
+      '..#T...T#..',
       '..#.....#..',
       '..#.....#..',
-      '...........',
       '..#.....#..',
       '..#.....#..',
       '..#.....#..',
@@ -253,7 +253,8 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     emeralds: [
       { x: 4, y: 4 },
       { x: 6, y: 4 },
-      { x: 5, y: 6 }
+      { x: 4, y: 7 },
+      { x: 6, y: 7 }
     ],
     enemies: [
       { type: 'MEDUSA', x: 3, y: 5 },
