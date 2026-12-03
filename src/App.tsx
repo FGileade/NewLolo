@@ -44,6 +44,9 @@ export default function App() {
 
   const [showLevelSelect, setShowLevelSelect] = useState(false);
   const [showStory, setShowStory] = useState(false);
+  const [hintRoom, setHintRoom] = useState<typeof currentLevel | null>(null);
+  const showHint = hintRoom === currentLevel;
+  const toggleHint = () => setHintRoom(showHint ? null : currentLevel);
   const [heroSkin, setHeroSkin] = useState<HeroSkin>(() => {
     try {
       const saved = localStorage.getItem(SKIN_STORAGE_KEY) as HeroSkin | null;
@@ -95,6 +98,7 @@ export default function App() {
 
   const handleSelectLevel = (levelIndex: number) => {
     setShowLevelSelect(false);
+    setHintRoom(null);
     startGame(levelIndex);
   };
 
@@ -107,7 +111,7 @@ export default function App() {
           highScore={highScore}
           heroSkin={heroSkin}
           onSelectHeroSkin={handleSelectHeroSkin}
-          onStartGame={() => startGame(0)}
+          onStartGame={() => { setHintRoom(null); startGame(0); }}
           onContinue={continueGame}
           onOpenLevelSelect={() => setShowLevelSelect(true)}
           onOpenStory={() => setShowStory(true)}
@@ -116,64 +120,72 @@ export default function App() {
 
       {/* ACTIVE PLAYING VIEW */}
       {(screen === 'PLAYING' || screen === 'PAUSED') && (
-        <div className="w-full max-w-lg flex flex-col items-center justify-center gap-2">
-          {/* HUD Status Header */}
-          <NESHud
-            currentLevel={currentLevel}
-            player={player}
-            hearts={hearts}
-            heroSkin={heroSkin}
-            graphicsMode={graphicsMode}
-            onToggleGraphicsMode={handleToggleGraphicsMode}
-            onResetRoom={resetRoom}
-            onUndo={undo}
-            onUsePower={useSpecialPower}
-            onPause={() => setScreen('PAUSED')}
-            crtEnabled={crtEnabled}
-            onToggleCrt={() => setCrtEnabled(prev => !prev)}
-          />
+        <section className="handheld" aria-label="Console NewLolo">
+          <div className="handheld-screen">
+            {/* HUD Status Header */}
+            <NESHud
+              currentLevel={currentLevel}
+              player={player}
+              hearts={hearts}
+              heroSkin={heroSkin}
+              graphicsMode={graphicsMode}
+              onToggleGraphicsMode={handleToggleGraphicsMode}
+              onResetRoom={resetRoom}
+              onUndo={undo}
+              onUsePower={useSpecialPower}
+              onPause={() => setScreen('PAUSED')}
+              showHint={showHint}
+              onToggleHint={toggleHint}
+              crtEnabled={crtEnabled}
+              onToggleCrt={() => setCrtEnabled(prev => !prev)}
+            />
 
-          {/* Dedicated Playfield Canvas (3D ALBW Diorama or 2D GBA Pixel Art) */}
-          <div className="relative flex items-center justify-center">
-            {graphicsMode === '3D_ALBW' ? (
-              <DioramaCanvas liveRef={liveRef} heroSkin={heroSkin} />
-            ) : (
-              <GameCanvas
-                liveRef={liveRef}
-                crtEnabled={crtEnabled}
-                heroSkin={heroSkin}
-              />
-            )}
+            {/* Dedicated Playfield Canvas (3D ALBW Diorama or 2D GBA Pixel Art) */}
+            <div className="handheld-playfield">
+              {graphicsMode === '3D_ALBW' ? (
+                <DioramaCanvas liveRef={liveRef} heroSkin={heroSkin} />
+              ) : (
+                <GameCanvas
+                  liveRef={liveRef}
+                  crtEnabled={crtEnabled}
+                  heroSkin={heroSkin}
+                />
+              )}
 
-            {/* Victory / Death Overlay Badges */}
-            {player.isDead && (
-              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/60 rounded-2xl font-pixel pointer-events-none">
-                <span className="text-[#e0394c] text-lg font-bold">DERROTADO!</span>
-                <span className="text-[10px] text-[#fce2ca] mt-1 max-w-[240px] text-center px-3">
-                  {player.deathReason || 'Tente novamente!'}
-                </span>
-              </div>
-            )}
+              {/* Victory / Death Overlay Badges */}
+              {player.isDead && (
+                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/60 rounded-2xl font-pixel pointer-events-none">
+                  <span className="text-[#e0394c] text-lg font-bold">DERROTADO!</span>
+                  <span className="text-[10px] text-[#fce2ca] mt-1 max-w-[240px] text-center px-3">
+                    {player.deathReason || 'Tente novamente!'}
+                  </span>
+                </div>
+              )}
 
-            {player.isVictory && (
-              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#141b1b]/75 rounded-2xl font-pixel pointer-events-none">
-                <span className="text-[#ffe18d] text-xl font-bold">SALA CONCLUÍDA!</span>
-                <span className="text-xs text-[#adbc3a] mt-1 font-bold">+500 PONTOS</span>
-              </div>
-            )}
+              {player.isVictory && (
+                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#141b1b]/75 rounded-2xl font-pixel pointer-events-none">
+                  <span className="text-[#ffe18d] text-xl font-bold">SALA CONCLUÍDA!</span>
+                  <span className="text-xs text-[#adbc3a] mt-1 font-bold">+500 PONTOS</span>
+                </div>
+              )}
+            </div>
+
           </div>
 
-          {/* Virtual Handheld Controls - strictly outside and below canvas */}
+          {/* Controls stay outside the playfield. */}
           <MobileControls
             onMove={movePlayer}
             onShoot={shootMagic}
             onUsePower={useSpecialPower}
             onReset={resetRoom}
-            onUndo={undo}
+            onToggleHint={toggleHint}
+            onPause={() => setScreen('PAUSED')}
+            hintOpen={showHint}
+            disabled={screen === 'PAUSED'}
             powerType={player.powerType}
             powerAvailable={player.powerAvailable && !player.powerUsed}
           />
-        </div>
+        </section>
       )}
 
       {/* GAME OVER SCREEN */}

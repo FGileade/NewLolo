@@ -24,6 +24,8 @@ interface NESHudProps {
   onUndo: () => void;
   onUsePower: () => void;
   onPause: () => void;
+  showHint: boolean;
+  onToggleHint: () => void;
   crtEnabled: boolean;
   onToggleCrt: () => void;
 }
@@ -44,9 +46,10 @@ export const NESHud: React.FC<NESHudProps> = ({
   onResetRoom,
   onUndo,
   onUsePower,
-  onPause
+  onPause,
+  showHint,
+  onToggleHint
 }) => {
-  const [showHint, setShowHint] = useState(false);
   const [isMuted, setIsMuted] = useState(sound.getIsMuted());
 
   const collectedHearts = hearts.filter(h => h.collected).length;
@@ -60,7 +63,7 @@ export const NESHud: React.FC<NESHudProps> = ({
   };
 
   return (
-    <div className="w-full max-w-[468px] flex flex-col gap-2 font-pixel text-xs text-amber-100">
+    <div className="w-full min-w-0 flex flex-col gap-2 font-pixel text-xs text-amber-100">
       {/* Top Banner: World Name & Room */}
       <div className="flex items-center justify-between px-3.5 py-2 bg-gradient-to-r from-[#141b1b] via-[#3b3643] to-[#141b1b] border-2 border-[#d78b4a]/80 rounded-xl shadow-lg">
         <div className="flex items-center gap-2">
@@ -164,7 +167,7 @@ export const NESHud: React.FC<NESHudProps> = ({
       )}
 
       {/* Quick Action Toolbar */}
-      <div className="flex items-center justify-between gap-1 text-[10px]">
+      <div className="flex flex-wrap items-center justify-between gap-1 text-[10px]">
         <div className="flex items-center gap-1.5">
           <button
             onClick={onUndo}
@@ -200,7 +203,9 @@ export const NESHud: React.FC<NESHudProps> = ({
           </button>
 
           <button
-            onClick={() => setShowHint(!showHint)}
+            onClick={onToggleHint}
+            aria-expanded={showHint}
+            aria-controls="room-hint"
             title="Dica do quebra-cabeça"
             className={`p-1.5 rounded-lg border transition-colors ${showHint ? 'bg-amber-900/60 border-amber-500 text-amber-300' : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-300'}`}
           >
@@ -226,12 +231,10 @@ export const NESHud: React.FC<NESHudProps> = ({
       </div>
 
       {/* Puzzle Hint Banner */}
-      {showHint && (
-        <div className="p-3 bg-amber-950/90 border border-amber-500/80 rounded-xl text-[10px] text-amber-100 leading-relaxed shadow-lg">
+      <div id="room-hint" hidden={!showHint} className="p-3 bg-amber-950/90 border border-amber-500/80 rounded-xl text-[10px] text-amber-100 leading-relaxed shadow-lg">
           <span className="font-bold text-amber-400 mr-1.5">DICA:</span>
           {currentLevel.hint}
-        </div>
-      )}
+      </div>
     </div>
   );
 };

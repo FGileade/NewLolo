@@ -255,8 +255,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, her
       <canvas
         ref={canvasRef}
         style={{
-          width: 'min(92vw, 468px)',
-          height: 'min(92vw, 468px)',
+          width: '100%',
+          height: '100%',
           display: 'block'
         }}
         className="pixelated bg-[#141b1b]"

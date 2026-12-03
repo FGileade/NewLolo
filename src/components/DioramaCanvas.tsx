@@ -832,10 +832,6 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
   return (
     <div
       className="relative inline-block rounded-2xl overflow-hidden shadow-2xl border-4 border-[#d78b4a]/80 bg-[#141b1b]"
-      style={{
-        width: 'min(92vw, 468px)',
-        height: 'min(92vw, 468px)'
-      }}
     >
       <div ref={mountRef} className="w-full h-full" />
     </div>
