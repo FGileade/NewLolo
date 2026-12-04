@@ -44,6 +44,7 @@ export interface UseGameEngineOptions {
   keyboardBlocked?: boolean;
   onPauseShortcut?: () => void;
   onMuteShortcut?: () => void;
+  onRestartShortcut?: () => void;
 }
 
 function readSavedProgress(): { unlockedLevel: number; highScore: number } {
@@ -174,7 +175,7 @@ function buildLiveState(level: RoomDefinition, lives: number, score: number): Li
 }
 
 export function useGameEngine(options?: UseGameEngineOptions) {
-  const [screen, setScreen] = useState<GameScreen>('TITLE');
+  const [screen, setScreenState] = useState<GameScreen>('TITLE');
   const [currentLevelIndex, setCurrentLevelIndex] = useState<number>(0);
   const [unlockedLevel, setUnlockedLevel] = useState<number>(() => readSavedProgress().unlockedLevel);
   const [highScore, setHighScore] = useState<number>(() => readSavedProgress().highScore);
@@ -186,6 +187,8 @@ export function useGameEngine(options?: UseGameEngineOptions) {
   onPauseShortcutRef.current = options?.onPauseShortcut;
   const onMuteShortcutRef = useRef<(() => void) | undefined>(options?.onMuteShortcut);
   onMuteShortcutRef.current = options?.onMuteShortcut;
+  const onRestartShortcutRef = useRef<(() => void) | undefined>(options?.onRestartShortcut);
+  onRestartShortcutRef.current = options?.onRestartShortcut;
 
   // Live 60fps mutable state read directly by GameCanvas
   const liveRef = useRef<LiveRenderState>(buildLiveState(LEVELS[0], 5, 0));
@@ -225,6 +228,11 @@ export function useGameEngine(options?: UseGameEngineOptions) {
     toY: number;
   } | null>(null);
   const pendingTimeoutRef = useRef<number | null>(null);
+  const pendingTransitionRef = useRef<
+    | { kind: 'DEATH'; remainingMs: number; startedAt: number | null }
+    | { kind: 'VICTORY'; remainingMs: number; startedAt: number | null; nextIdx: number; lives: number; score: number }
+    | null
+  >(null);
   const laserCooldownRef = useRef<number>(0);
 
   const syncHud = useCallback(() => {
@@ -242,6 +250,11 @@ export function useGameEngine(options?: UseGameEngineOptions) {
       pendingTimeoutRef.current = null;
     }
   }, []);
+
+  const clearPendingTransition = useCallback(() => {
+    clearPendingTimeout();
+    pendingTransitionRef.current = null;
+  }, [clearPendingTimeout]);
 
   const saveProgress = useCallback((unlocked: number, currentIdx: number, scoreVal: number) => {
     try {
@@ -265,7 +278,7 @@ export function useGameEngine(options?: UseGameEngineOptions) {
 
   // Load or reset a specific level
   const loadLevel = useCallback((index: number, preserveLives?: number, preserveScore?: number) => {
-    clearPendingTimeout();
+    clearPendingTransition();
     const safeIndex = Math.max(0, Math.min(index, LEVELS.length - 1));
     const level = LEVELS[safeIndex];
     const nextLives = preserveLives !== undefined ? preserveLives : liveRef.current.player.lives;
@@ -281,7 +294,63 @@ export function useGameEngine(options?: UseGameEngineOptions) {
     levelIdxRef.current = safeIndex;
     syncHud();
     sound.startBgm(level.theme);
-  }, [clearPendingTimeout, syncHud]);
+  }, [clearPendingTransition, syncHud]);
+
+  const pausePendingTransition = useCallback(() => {
+    clearPendingTimeout();
+    const transition = pendingTransitionRef.current;
+    if (transition && transition.startedAt !== null) {
+      const elapsed = Math.max(0, performance.now() - transition.startedAt);
+      transition.remainingMs = Math.max(0, transition.remainingMs - elapsed);
+      transition.startedAt = null;
+    }
+  }, [clearPendingTimeout]);
+
+  const resumePendingTransition = useCallback(() => {
+    const transition = pendingTransitionRef.current;
+    if (!transition || pendingTimeoutRef.current !== null || screenRef.current !== 'PLAYING') return;
+
+    transition.startedAt = performance.now();
+    pendingTimeoutRef.current = window.setTimeout(() => {
+      pendingTimeoutRef.current = null;
+      if (screenRef.current !== 'PLAYING') return;
+      const active = pendingTransitionRef.current;
+      if (!active) return;
+      pendingTransitionRef.current = null;
+
+      if (active.kind === 'DEATH') {
+        const nextLives = liveRef.current.player.lives - 1;
+        if (nextLives <= 0) {
+          sound.stopBgm();
+          screenRef.current = 'GAME_OVER';
+          setScreenState('GAME_OVER');
+        } else {
+          loadLevel(levelIdxRef.current, nextLives, liveRef.current.player.score);
+        }
+      } else {
+        if (active.nextIdx >= LEVELS.length) {
+          sound.stopBgm();
+          screenRef.current = 'ALL_CLEAR';
+          setScreenState('ALL_CLEAR');
+        } else {
+          loadLevel(active.nextIdx, active.lives, active.score);
+        }
+      }
+    }, Math.max(0, transition.remainingMs));
+  }, [loadLevel]);
+
+  const setScreen = useCallback((next: GameScreen | ((prev: GameScreen) => GameScreen)) => {
+    const resolved = typeof next === 'function' ? next(screenRef.current) : next;
+    screenRef.current = resolved;
+    if (resolved === 'PAUSED') {
+      pausePendingTransition();
+    } else if (resolved === 'PLAYING') {
+      resumePendingTransition();
+    } else {
+      clearPendingTransition();
+    }
+    setScreenState(resolved);
+  }, [clearPendingTransition, pausePendingTransition, resumePendingTransition]);
 
   // Save Undo snapshot
   const pushHistory = useCallback(() => {
@@ -401,17 +470,16 @@ export function useGameEngine(options?: UseGameEngineOptions) {
     activePushRef.current = null;
     syncHud();
 
-    clearPendingTimeout();
-    pendingTimeoutRef.current = window.setTimeout(() => {
-      const nextLives = liveRef.current.player.lives - 1;
-      if (nextLives <= 0) {
-        sound.stopBgm();
-        setScreen('GAME_OVER');
-      } else {
-        loadLevel(levelIdxRef.current, nextLives, liveRef.current.player.score);
-      }
-    }, 1250);
-  }, [clearPendingTimeout, loadLevel, syncHud]);
+    clearPendingTransition();
+    pendingTransitionRef.current = {
+      kind: 'DEATH',
+      remainingMs: 1250,
+      startedAt: null
+    };
+    if (screenRef.current === 'PLAYING') {
+      resumePendingTransition();
+    }
+  }, [clearPendingTransition, resumePendingTransition, syncHud]);
 
   // Trigger room clear victory
   const triggerVictory = useCallback(() => {
@@ -430,16 +498,19 @@ export function useGameEngine(options?: UseGameEngineOptions) {
     const nextIdx = levelIdxRef.current + 1;
     saveProgress(nextIdx, nextIdx, newScore);
 
-    clearPendingTimeout();
-    pendingTimeoutRef.current = window.setTimeout(() => {
-      if (nextIdx >= LEVELS.length) {
-        sound.stopBgm();
-        setScreen('ALL_CLEAR');
-      } else {
-        loadLevel(nextIdx, s.player.lives, newScore);
-      }
-    }, 1500);
-  }, [clearPendingTimeout, loadLevel, saveProgress, syncHud]);
+    clearPendingTransition();
+    pendingTransitionRef.current = {
+      kind: 'VICTORY',
+      remainingMs: 1500,
+      startedAt: null,
+      nextIdx,
+      lives: s.player.lives,
+      score: newScore
+    };
+    if (screenRef.current === 'PLAYING') {
+      resumePendingTransition();
+    }
+  }, [clearPendingTransition, resumePendingTransition, saveProgress, syncHud]);
 
   // Helper: authentic Lolo line-of-sight blocker check
   // ONLY Walls, Rocks, Emerald Blocks, Land Eggs, and active/sleeping Enemies block beams & shots!
@@ -890,24 +961,25 @@ export function useGameEngine(options?: UseGameEngineOptions) {
 
   const resetRoom = useCallback(() => {
     if (screenRef.current !== 'PLAYING' && screenRef.current !== 'PAUSED') return;
+    if (liveRef.current.player.isDead || liveRef.current.player.isVictory) return;
     sound.playSelect();
-    setScreen('PLAYING');
     loadLevel(levelIdxRef.current, liveRef.current.player.lives, liveRef.current.player.score);
-  }, [loadLevel]);
+    setScreen('PLAYING');
+  }, [loadLevel, setScreen]);
 
   const startGame = useCallback((startIndex: number = 0) => {
     sound.enableAudio();
     sound.playSelect();
     loadLevel(startIndex, 5, 0);
     setScreen('PLAYING');
-  }, [loadLevel]);
+  }, [loadLevel, setScreen]);
 
   const continueGame = useCallback(() => {
     sound.enableAudio();
     sound.playSelect();
     loadLevel(unlockedLevelRef.current, 5, 0);
     setScreen('PLAYING');
-  }, [loadLevel]);
+  }, [loadLevel, setScreen]);
 
   // --- MAIN 60FPS DETERMINISTIC SIMULATION LOOP ---
   useEffect(() => {
@@ -1498,7 +1570,11 @@ export function useGameEngine(options?: UseGameEngineOptions) {
       else if (key === 'arrowright' || key === 'd') movePlayer('RIGHT');
       else if (key === 'z' || key === ' ' || key === 'enter') shootMagic();
       else if (key === 'c' || key === 'e') useSpecialPower();
-      else if (key === 'x' || key === 'r') resetRoom();
+      else if (key === 'x' || key === 'r') {
+        if (e.repeat) return;
+        if (onRestartShortcutRef.current) onRestartShortcutRef.current();
+        else resetRoom();
+      }
       else if (key === 'u' || key === 'backspace') undo();
       else if (key === 'escape' || key === 'p') {
         e.preventDefault();
@@ -1515,15 +1591,15 @@ export function useGameEngine(options?: UseGameEngineOptions) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [movePlayer, shootMagic, useSpecialPower, resetRoom, undo]);
+  }, [movePlayer, shootMagic, useSpecialPower, resetRoom, undo, setScreen]);
 
   // Cleanup on unmount
   useEffect(() => {
     return () => {
-      clearPendingTimeout();
+      clearPendingTransition();
       sound.stopBgm();
     };
-  }, [clearPendingTimeout]);
+  }, [clearPendingTransition]);
 
   return {
     screen,
