@@ -313,7 +313,9 @@ export function ConsoleShell({
 
     function poll(now: number) {
       let pad: Gamepad | null | undefined;
-      try { pad = navigator.getGamepads?.().find(candidate => candidate?.connected); }
+      try {
+        pad = Array.from(navigator.getGamepads?.() ?? []).find(candidate => candidate?.connected);
+      }
       catch { return; }
 
       if (lastInteractive !== boardInteractiveRef.current || lastPanel !== activePanelRef.current) {
@@ -323,7 +325,8 @@ export function ConsoleShell({
       }
 
       if (!document.hidden && pad) {
-        const bindings = ['A', 'B', '', '', 'L', 'R', '', '', 'SELECT', 'START', '', '', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'MENU'];
+        // Use the left face button for settings even when the system button is reserved.
+        const bindings = ['A', 'B', 'MENU', '', 'L', 'R', '', '', 'SELECT', 'START', '', '', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'MENU'];
         const pressed = new Set(bindings.filter((key, index) => key && pad.buttons[index]?.pressed));
         if (pad.axes[0] > .55) pressed.add('RIGHT');
         if (pad.axes[0] < -.55) pressed.add('LEFT');
