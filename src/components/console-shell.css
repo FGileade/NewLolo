@@ -1,120 +1,206 @@
-/* Moldura e controles do console web de A Última Jornada. */
-.gba{--con-body:#293f88;--con-edge:#17275d;--con-face:#405fb0;--con-btn:#17213f;--con-txt:#d7e2ff;--con-label:#9fb3ed;
-  position:relative;margin:18px auto 8px;max-width:440px;background:linear-gradient(145deg,#4766b0 0%,#293f88 38%,#203573 100%);border-radius:30px;border:2px solid var(--con-edge);
-  padding:18px 16px 20px;display:grid;column-gap:10px;row-gap:12px;grid-template-columns:repeat(4,minmax(0,1fr));
-  grid-template-areas:"screen screen screen screen" "l menu menu r" "dpad dpad ab ab" "logo meta meta spk";
-  box-shadow:inset 0 2px 0 rgba(255,255,255,.3),inset 0 -5px 0 rgba(7,16,49,.22),0 16px 40px rgba(0,0,0,.42);color:var(--con-txt)}
-.gba::before{content:"";position:absolute;inset:5px;border:1px solid rgba(205,220,255,.14);border-radius:25px;pointer-events:none}
-.gba [data-area="screen"]{grid-area:screen}.gba [data-area="l"]{grid-area:l}.gba [data-area="r"]{grid-area:r}.gba [data-area="logo"]{grid-area:logo}
-.gba [data-area="dpad"]{grid-area:dpad}.gba [data-area="ab"]{grid-area:ab}.gba [data-area="menu"]{grid-area:menu}.gba [data-area="meta"]{grid-area:meta}.gba [data-area="spk"]{grid-area:spk}
-.gba h2,.gba .gba-ajuda{margin:0}
-.gba-tela{margin:8px 8px 12px;background:#070a12;border:7px solid #11182b;border-radius:12px;box-shadow:0 0 0 2px rgba(152,179,255,.32),inset 0 0 0 2px #000,0 8px 15px rgba(3,10,32,.4);position:relative;line-height:0}
-.gba-tela canvas{width:100%;aspect-ratio:3/2;display:block;border-radius:4px;background:#0c0e14;image-rendering:pixelated;touch-action:none}
-.gamepad-status{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:4;max-width:calc(100% - 16px);padding:5px 9px;border:1px solid #8aa8e6;border-radius:7px;background:rgba(8,15,34,.94);color:#fff;font:11px/1.35 var(--font);text-align:center;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gamepad-status[hidden]{display:none}
-.gba-tela canvas:focus-visible{outline:3px solid #ffd666;outline-offset:3px}
-.jogo-ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;background:rgba(4,7,18,.84);border-radius:4px;color:#f3f4f7;padding:16px;line-height:1.4;z-index:3}
-@media(prefers-reduced-motion:reduce){.versiculo-progress-fill{animation:none;transform:scaleX(0)}}
-.gba button{font-family:var(--font);cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;color:var(--con-txt)}
-.gba button:focus-visible{outline:3px solid #ffd666;outline-offset:2px}
-.gba-ombro{align-self:center;justify-self:center;width:min(100%,112px);height:34px;border:2px solid rgba(10,20,55,.62);border-radius:14px 14px 8px 8px;background:linear-gradient(180deg,#718bd2 0%,#405caa 58%,#344b91 100%);font-size:.9rem;font-weight:800;letter-spacing:.12em;text-shadow:0 1px 2px #111;box-shadow:inset 0 2px 0 rgba(255,255,255,.42),0 3px 0 rgba(13,27,72,.78),0 5px 8px rgba(0,0,0,.25);margin:4px 0}
-[data-area="l"] .gba-ombro{justify-self:start;border-top-left-radius:20px}[data-area="r"] .gba-ombro{justify-self:end;border-top-right-radius:20px}
-.gba-ombro:active{filter:brightness(1.2)}
-.gba-logo{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;pointer-events:none;color:#a9bcf5;filter:drop-shadow(-1px -1px .4px rgba(255,255,255,.4)) drop-shadow(1px 1px .6px rgba(0,0,0,.7))}
-
-.gba-dpad{position:relative;width:clamp(110px,38vw,140px);aspect-ratio:1;justify-self:center;align-self:center}
-.gba-dpad::before,.gba-dpad::after{content:"";position:absolute;background:linear-gradient(145deg,#283653,#10182c);border:2px solid rgba(0,0,0,.48);border-radius:8px;box-shadow:inset 0 2px 0 rgba(255,255,255,.17),0 4px 8px rgba(0,0,0,.45)}
-.gba-dpad::before{left:0;right:0;top:33%;height:34%}.gba-dpad::after{top:0;bottom:0;left:33%;width:34%}
-.gba-dpad button{position:absolute;width:34%;height:34%;background:transparent;border:0;padding:0;font-size:1rem;z-index:1;opacity:.85}
-.gba-dpad .u{top:0;left:33%}.gba-dpad .d{bottom:0;left:33%}.gba-dpad .l{left:0;top:33%}.gba-dpad .r{right:0;top:33%}
-.gba-ab{position:relative;width:clamp(120px,40vw,150px);height:clamp(100px,34vw,124px);justify-self:center;align-self:center}
-.gba-ab button{position:absolute;width:clamp(52px,17vw,64px);aspect-ratio:1;border-radius:50%;border:2px solid rgba(18,8,40,.62);background:linear-gradient(145deg,#c07bcd,#773e9c);color:#fff;font-weight:800;text-shadow:0 1px 2px #28102f;font-size:1.3rem;box-shadow:inset 0 3px 4px rgba(255,255,255,.36),0 4px 0 #40265c,0 7px 10px rgba(0,0,0,.4)}
-.gba-ab button:active,.gba-ab button[aria-pressed="true"]{filter:brightness(1.6);background:#1e4fc4}
-.gba-ab .b{left:0;bottom:2px}.gba-ab .a{right:0;top:2px}
-[data-area="menu"].gba-peq{justify-self:center}
-.gba-peq{display:flex;flex-direction:column;align-items:center;gap:4px;align-self:center}
-.gba-peq button{width:42px;height:42px;border-radius:50%;border:2px solid rgba(8,15,38,.65);background:linear-gradient(145deg,#42537c,#202a46);font-size:1rem;box-shadow:inset 0 2px 3px rgba(255,255,255,.25),0 3px 0 #11182b,0 5px 7px rgba(0,0,0,.35)}
-.gba-peq span{font:600 .6rem var(--font);letter-spacing:.1em;color:var(--con-label)}
-.gba-meta{display:flex;gap:18px;justify-content:center;align-self:center}
-.gba-spk{display:flex;flex-direction:column;gap:5px;transform:rotate(-12deg);align-self:center;justify-self:center;pointer-events:none}.gba-spk i{display:block;height:5px;width:62px;border-radius:3px;background:rgba(0,0,0,.4)}
-.gba-menu{position:absolute;inset:0 0 0 auto;width:min(92%,420px);box-sizing:border-box;border-radius:22px;background:linear-gradient(155deg,rgba(18,27,54,.985),rgba(7,12,31,.99) 66%);color:#e6eeff;padding:clamp(14px,3vw,22px);display:flex;flex-direction:column;gap:12px;z-index:5;overflow:auto;box-shadow:-10px 0 32px #080e2499;border:1px solid #7385b766}
-.gba-menu-primary{min-height:48px!important;background:linear-gradient(180deg,#f2cf74,#d99d3c)!important;border-color:#ffe29b!important;color:#21182a!important;text-shadow:0 1px #fff8;box-shadow:0 3px 0 #8c572e, inset 0 1px #fff9}
-.gba-menu-shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.gba-menu-shortcuts button{min-height:44px!important;font-size:14px!important;background:#202c51!important}
-.gba-menu-status{font-size:11px!important;color:#b8c8ee!important;padding:0 2px}.gba-menu-status::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#63d6a2;margin-right:7px;box-shadow:0 0 8px #63d6a288}
-.gba-menu h3{margin:0;font:700 1rem var(--font)}.gba-menu p{margin:0;font-size:.8rem;line-height:1.5;color:#b8c8ee}
-.jornada-dev{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:12px;padding:10px;border:1px solid #8c7042;border-radius:10px;background:linear-gradient(145deg,#252039,#111729);color:#f5e6bd}
-.jornada-dev img{display:block;width:88px;height:112px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 3px 5px #0009)}
-.jornada-dev h3{margin:0 0 5px;color:#ffd878;font-size:.9rem}.jornada-dev p{margin:0 0 7px;font-size:.74rem;line-height:1.4;color:#e1d8c2}.jornada-dev ul{margin:0;padding-left:17px;color:#c8d7ef;font-size:.72rem;line-height:1.55}
-@media(max-width:380px){.jornada-dev{grid-template-columns:68px minmax(0,1fr);gap:8px;padding:8px}.jornada-dev img{width:68px;height:96px}}
-.gba[data-theme="mario"]{--con-body:#a92e35;--con-edge:#641d2b;--con-face:#d9473f;--con-btn:#24569b;--con-txt:#fff1cf;--con-label:#ffd778;--dpad-face:#24569b;--ab-face:#d9473f}
-.gba[data-theme="zelda"]{--con-body:#39764b;--con-edge:#204731;--con-face:#5ca866;--con-btn:#294e68;--con-txt:#eef8d7;--con-label:#c6e68f;--dpad-face:#547c42;--ab-face:#a94343}
-.gba[data-theme="metroid"]{--con-body:#532d70;--con-edge:#321c4a;--con-face:#75409a;--con-btn:#202b4b;--con-txt:#f0dcff;--con-label:#d7b4f5;--dpad-face:#d57b32;--ab-face:#347f9b}
-.gba[data-theme] .gba-dpad::before,.gba[data-theme] .gba-dpad::after{background:linear-gradient(145deg,color-mix(in srgb,var(--dpad-face) 80%,white),var(--dpad-face) 55%,color-mix(in srgb,var(--dpad-face) 65%,black))}
-.gba[data-theme] .gba-ab button{background:linear-gradient(145deg,color-mix(in srgb,var(--ab-face) 78%,white),var(--ab-face) 60%,color-mix(in srgb,var(--ab-face) 65%,black))}
-.gba[data-theme="mario"]{background:linear-gradient(145deg,#e65a4d,#b8373d 45%,#842738)}
-.gba[data-theme="zelda"]{background:linear-gradient(145deg,#68ad68,#39764b 45%,#28543e)}
-.gba[data-theme="metroid"]{background:linear-gradient(145deg,#8752a4,#532d70 45%,#3a2358)}
-.gba-menu button{font:600 .85rem var(--font);min-height:42px;padding:8px 16px;border-radius:8px;border:1px solid #4a64b4;background:#16265a;color:#e6eeff}
-.gba-menu button[aria-pressed="true"]{background:#f2c230;color:#161a24;border-color:#f2c230}
-.gba-menu[hidden],.jogo-ov[hidden]{display:none}
-.gba-dpad,.gba-dpad button{touch-action:none}.control-remap-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(94px,auto) minmax(100px,auto);align-items:center;gap:6px;font-size:12px}.control-remap-row button{min-height:44px!important;padding:5px 6px!important;font-size:12px!important}.control-box #control-remap-list,#touch-remap-list{display:grid;gap:7px}.control-touch-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,auto);gap:8px;align-items:center;font-size:12px}.control-touch-row select{min-height:44px;border-radius:6px;background:#16265a;color:#e6eeff;border:1px solid #4a64b4;padding:4px;font:inherit}.control-box{max-height:none;overflow:visible}.gba-menu-tabs{position:sticky;top:-20px;z-index:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:5px 0;background:#080e24}.gba-menu-tabs button{min-height:44px!important;padding:5px 2px!important;font-size:12px!important}.gba-menu-tabs button[aria-selected="true"]{background:#f2c230;color:#161a24}.gba-menu-panel[hidden]{display:none!important}.gba-menu-panel{display:flex;flex-direction:column;gap:12px;min-width:0}.gba-menu-actions{position:sticky;bottom:-20px;z-index:2;display:grid;gap:6px;padding:6px 0 0;background:#080e24}.control-discard{position:absolute;inset:0;z-index:9;background:#080e24f5;padding:20px;display:flex;flex-direction:column;justify-content:center;gap:12px}.control-discard[hidden]{display:none!important}.control-discard p{margin:0;line-height:1.5}
-@media (prefers-reduced-motion:reduce){.gba *{transition:none!important}}
-
-.gba { --font: ui-monospace, Consolas, monospace; width: 100%; max-width: 520px; box-sizing: border-box; margin: 4px auto; }
-.gba > [data-area="dpad"], .gba > [data-area="ab"] { display: grid; place-items: center; }
-.gba > [data-area="r"] { text-align: right; }
-.gba-logo { font: 700 clamp(.52rem, 2vw, .8rem) var(--font); }
-.gba-spk i { max-width: 13vw; }
-.gba-tela { box-sizing: border-box; overflow: hidden; display: grid; grid-template-rows: auto minmax(0,1fr); position: relative; }
-.gba-lolo-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 3px 8px; padding: 4px 32px 4px 6px; min-height: 24px; font: 600 clamp(9px,1.8vw,11px)/1.3 var(--font); background: #11182b; color: #d7e2ff; position: relative; z-index: 1; }
-.gba-lolo-board { position: relative; width: 100%; aspect-ratio: 1; min-height: 0; overflow: hidden; display: grid; place-items: center; background: #0c0e14; line-height: normal; }
-.gba-lolo-stage { position: relative; height: 100%; max-width: 100%; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; }
-.gba-lolo-stage > div:first-child { width: 100% !important; height: 100% !important; max-width: 100%; aspect-ratio: 1; border: 0; border-radius: 0; box-shadow: none; }
-.gba-lolo-stage canvas { width: 100% !important; height: 100% !important; aspect-ratio: 1; display: block; }
-.gba-lolo-screen { position: absolute; inset: 0; width: 100%; height: 100%; overflow-y: auto; overflow-x: hidden; line-height: normal; }
-.gba-lolo-hint { position:absolute; z-index:4; inset:auto 6px 6px; padding:6px 8px; border:1px solid #ffd778; border-radius:6px; color:#fff1cf; background:rgba(17,24,43,.95); font:600 11px/1.4 var(--font); margin:0; }
-.gba-fullscreen { position:absolute; top:8px; right:8px; z-index:5; width:44px; height:44px; border-radius:10px; background:var(--con-btn); }
-.gba-display-panel { position: absolute; inset: 0; z-index: 6; box-sizing: border-box; background: linear-gradient(160deg, rgba(16, 24, 48, 0.985), rgba(8, 13, 28, 0.99)); color: #e6eeff; padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; overflow-x: hidden; line-height: 1.35; font-family: var(--font); }
-.gba-display-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-right: 30px; padding-bottom: 6px; border-bottom: 1px solid rgba(115, 133, 183, 0.35); }
-.gba-display-panel h2 { font: 700 0.85rem/1.2 var(--font); color: #ffe18d; margin: 0; }
-.gba-display-panel h3 { font: 700 0.72rem/1.2 var(--font); color: #9fb3ed; margin: 4px 0 0; text-transform: uppercase; letter-spacing: 0.05em; }
-.gba-display-panel button { font: 600 0.75rem/1.25 var(--font); min-height: 36px; padding: 6px 10px; border-radius: 8px; border: 1px solid #4a64b4; background: #16265a; color: #e6eeff; text-align: center; transition: filter 0.12s ease; }
-.gba-display-panel button:hover:not(:disabled) { filter: brightness(1.15); }
-.gba-display-panel button:disabled { opacity: 0.45; cursor: not-allowed; }
-.gba-display-panel button[aria-pressed="true"] { background: #f2c230; color: #161a24; border-color: #ffe29b; }
-.gba-display-panel .gba-panel-primary { background: linear-gradient(180deg, #f2cf74, #d99d3c); border-color: #ffe29b; color: #21182a; }
-.gba-panel-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.gba-panel-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.gba-panel-hero-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 5px 4px !important; font-size: 0.66rem !important; }
-.gba-panel-list { display: flex; flex-direction: column; gap: 6px; }
-.gba-display-panel button, .gba-lolo-screen button { touch-action: pan-y; }
-.gba-menu h2,.gba-menu h3 { font: 700 1rem var(--font); margin: 0; }
-.gba-menu button { min-height:44px; }
-.gba:fullscreen,.gba.pseudo { max-width:none; width:100%; min-height:100dvh; align-content:center; overflow:auto; }
-.gba.pseudo { position:fixed; inset:0; z-index:100; }
-.gba button:disabled { cursor:default; opacity:0.55; }
-@media (min-width:1100px) and (min-aspect-ratio:8/5) and (min-height:480px) {
-  .gba {
-    max-width: 1280px;
-    min-height: calc(100dvh - 40px);
-    padding: 18px 20px;
-    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 1fr)) minmax(0, 1fr);
-    grid-template-rows: 54px 80px minmax(0, 1fr) auto;
-    grid-template-areas:
-      "l screen screen r"
-      "logo screen screen spk"
-      "dpad screen screen ab"
-      ". menu meta .";
-  }
-  .gba-tela {
-    align-self: start;
-    height: min(calc(100dvh - 145px), 32vw, 440px);
-  }
-  .gba-lolo-board { height: 100%; aspect-ratio: auto; }
-  .gba-dpad, .gba-ab { align-self: start; }
-  .gba > [data-area="menu"].gba-peq { justify-self: end; }
-  .gba-meta { justify-content: start; gap: 12px; }
-  .gba-lolo-status { padding-right: 6px; }
-  .gba-display-panel { padding: 16px; }
-  .gba-display-panel-head { padding-right: 0; }
-  .gba-display-panel button { min-height: 44px; }
+/* Adapt the shared 3:2 display to a square puzzle board. */
+.lolo-console-page {
+  min-height: 100dvh;
+  background: #0b0e1a;
+}
+#lolo-console .gba-tela {
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  isolation: isolate;
+}
+.gba-lolo-board {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  background: #0c0e14;
+  line-height: normal;
+}
+.gba-tela:has(.gba-lolo-status) .gba-lolo-board {
+  inset-block-start: 24px;
+}
+.gba-lolo-status {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 3px;
+  background: #11182b;
+  color: #d7e2ff;
+  font: 600 clamp(9px, 2.5vw, 12px)/1.3 ui-monospace, monospace;
+  white-space: nowrap;
+}
+.gba-lolo-stage {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.gba-lolo-stage > div:first-child,
+#lolo-console .gba-lolo-stage canvas {
+  width: 100% !important;
+  height: 100% !important;
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.gba-lolo-screen {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  line-height: normal;
+}
+.gba-lolo-hint {
+  position: absolute;
+  z-index: 4;
+  inset: auto 6px 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--con-label);
+  border-radius: 6px;
+  background: #11182bf2;
+  color: #fff1cf;
+  font: 600 12px/1.4 system-ui, sans-serif;
+}
+.gba-lolo-notice {
+  position: absolute;
+  z-index: 5;
+  inset: auto 6px 6px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--con-label);
+  border-radius: 6px;
+  background: #11182bf2;
+  color: #fff1cf;
+  font: 600 12px/1.4 system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+#lolo-console .gba-logo {
+  pointer-events: auto;
+}
+.gba-logo-img {
+  display: block;
+  width: clamp(56px, 16vw, 76px);
+  aspect-ratio: 455 / 497;
+  background: #54a5f6;
+  mask: url('./gileade-console-logo.png') center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px #0007);
+}
+#lolo-console #campaign .lolo-title-art {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8%;
+  background: radial-gradient(ellipse at 53% 45%, #325f7d, #161a3a 70%);
+}
+.lolo-title-hero {
+  width: 18%;
+  height: 36%;
+  image-rendering: pixelated;
+}
+.lolo-title-name {
+  position: absolute;
+  z-index: 1;
+  inset: 7% 6% auto;
+  color: #fff0be;
+  text-align: center;
+  text-shadow: 0 2px 4px #000;
+  font: 800 clamp(17px, 5vw, 30px)/1.2 system-ui, sans-serif;
+  pointer-events: none;
+}
+#lolo-console #campaign[data-screen=press] .main-menu {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+#lolo-console #j-painel {
+  z-index: 8;
+  padding-top: max(36px, env(safe-area-inset-top));
+  line-height: 1.45;
+}
+#lolo-console #j-painel .console-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+#lolo-console #j-painel .console-menu-header h2 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#lolo-console #j-painel .console-menu-header button {
+  flex: 0 0 auto;
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+}
+#lolo-console .gba-menu-tabs {
+  display: flex;
+  flex-wrap: wrap;
+}
+#lolo-console .gba-menu-tabs button {
+  flex: 1 1 auto;
+}
+.gba-menu-panel,
+.gba-panel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gba-display-panel-head {
+  display: none;
+}
+#lolo-console .gba-panel-hero-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lolo-menu-hints {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid #ffffff26;
+  padding-top: 6px;
+}
+#lolo-console .lolo-menu-hints button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  background: transparent;
+}
+.lolo-menu-hints kbd {
+  min-width: 22px;
+  padding-inline: 4px;
+  border: 1px solid var(--con-label);
+  border-radius: 20px;
+  color: var(--con-label);
+  text-align: center;
+  font: inherit;
+}
+.lolo-settings-summary {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding-block: 6px 8px;
+  border-bottom: 1px solid #ffffff26;
+}
+.lolo-settings-portrait {
+  width: clamp(70px, 27vw, 112px);
+  aspect-ratio: 1;
+  object-fit: contain;
+  padding: 10px;
+  border: 1px solid var(--con-label);
+  border-radius: 8px;
+  background: radial-gradient(#23394f, #101828);
+}
+.lolo-settings-summary strong {
+  font-size: 1.12rem;
+  font-weight: 500;
 }

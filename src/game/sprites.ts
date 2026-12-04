@@ -673,7 +673,7 @@ export class GBASpriteRenderer {
       : Math.sin(time * (player.isMoving ? 14 : 4.5)) * (u * 0.9);
 
     const flipX = player.dir === 'LEFT';
-    const scale = heroSkin === 'BLUE_SLIME' ? 0.9 : 0.96;
+    const scale = 0.96;
 
     if (this.drawSpriteCentered(ctx, heroKey, x, y, size, { scale, offsetY: bob - u * 0.5, flipX })) {
       // Subtle directional facing indicator pip on the ground so player always knows aim direction

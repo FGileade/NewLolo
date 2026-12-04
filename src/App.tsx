@@ -10,9 +10,8 @@ import { LEVELS } from './game/levels';
 import { GameCanvas } from './components/GameCanvas';
 import { DioramaCanvas } from './components/DioramaCanvas';
 import type { GraphicsMode } from './components/NESHud';
-import { ConsoleShell, type ConsolePanel } from './components/ConsoleShell';
+import { ConsoleShell, type ConsolePanel, type SettingsTab } from './components/ConsoleShell';
 import { sound } from './game/sound';
-import { TitleScreen } from './components/TitleScreen';
 import { LevelSelectModal } from './components/LevelSelectModal';
 import { StoryModal } from './components/StoryModal';
 import { GameOverModal } from './components/GameOverModal';
@@ -21,17 +20,24 @@ import { PixelSpriteIcon } from './components/PixelSpriteIcon';
 
 const SKIN_STORAGE_KEY = 'NEW_LOLO_HERO_SKIN_V1';
 const GFX_STORAGE_KEY = 'NEW_LOLO_GRAPHICS_MODE_V1';
+const RESTART_CONFIRM_MIN_MS = 400;
+const RESTART_CONFIRM_MAX_MS = 4000;
+const RESTART_CONFIRM_TEXT = 'Toque de novo para reiniciar';
 
-const HERO_OPTIONS: { id: HeroSkin; label: string; spriteKey: 'HERO_BLUE' | 'HERO_SLIME' | 'HERO_NINJA' }[] = [
-  { id: 'BLUE_HERO', label: 'Lolo Azul', spriteKey: 'HERO_BLUE' },
-  { id: 'BLUE_SLIME', label: 'Lolo Slime', spriteKey: 'HERO_SLIME' },
+const HERO_OPTIONS: { id: HeroSkin; label: string; spriteKey: 'HERO_BLUE' | 'HERO_NINJA' }[] = [
+  { id: 'BLUE_HERO', label: 'Guardião Azul', spriteKey: 'HERO_BLUE' },
   { id: 'GREEN_NINJA', label: 'Ninja', spriteKey: 'HERO_NINJA' }
 ];
 
 export default function App() {
   const [panelStack, setPanelStack] = useState<ConsolePanel[]>([]);
+  const [titleMenuOpen, setTitleMenuOpen] = useState(false);
   const [muted, setMuted] = useState(sound.getIsMuted());
+  const [restartConfirmVisible, setRestartConfirmVisible] = useState(false);
   const wasPlayingRef = useRef(false);
+  const restartConfirmAtRef = useRef<number | null>(null);
+  const restartConfirmTimerRef = useRef<number | null>(null);
+  const requestRestartRoomRef = useRef<() => void>(() => {});
 
   const activePanel: ConsolePanel | null = panelStack.length > 0 ? panelStack[panelStack.length - 1] : null;
 
@@ -45,13 +51,25 @@ export default function App() {
     setScreenRef.current('PAUSED');
   }, []);
 
+  const clearRestartConfirm = useCallback(() => {
+    if (restartConfirmTimerRef.current !== null) {
+      window.clearTimeout(restartConfirmTimerRef.current);
+      restartConfirmTimerRef.current = null;
+    }
+    restartConfirmAtRef.current = null;
+    setRestartConfirmVisible(false);
+  }, []);
+
+  const triggerRestartShortcut = useCallback(() => {
+    requestRestartRoomRef.current();
+  }, []);
+
   const {
     screen,
     setScreen,
     liveRef,
     currentLevel,
     unlockedLevel,
-    highScore,
     crtEnabled,
     setCrtEnabled,
     player,
@@ -66,7 +84,8 @@ export default function App() {
   } = useGameEngine({
     keyboardBlocked: activePanel !== null,
     onPauseShortcut: pauseFromKeyboard,
-    onMuteShortcut: handleToggleMute
+    onMuteShortcut: handleToggleMute,
+    onRestartShortcut: triggerRestartShortcut
   });
 
   const setScreenRef = useRef(setScreen);
@@ -74,8 +93,8 @@ export default function App() {
 
   const [heroSkin, setHeroSkin] = useState<HeroSkin>(() => {
     try {
-      const saved = localStorage.getItem(SKIN_STORAGE_KEY) as HeroSkin | null;
-      if (saved === 'BLUE_HERO' || saved === 'BLUE_SLIME' || saved === 'GREEN_NINJA') {
+      const saved = localStorage.getItem(SKIN_STORAGE_KEY);
+      if (saved === 'BLUE_HERO' || saved === 'GREEN_NINJA') {
         return saved;
       }
     } catch {
@@ -108,6 +127,45 @@ export default function App() {
     }
   }, [screen]);
 
+  useEffect(() => {
+    clearRestartConfirm();
+  }, [currentLevel.id, screen, activePanel, player.isDead, player.isVictory, clearRestartConfirm]);
+
+  useEffect(() => clearRestartConfirm, [clearRestartConfirm]);
+
+  const requestRestartRoom = useCallback(() => {
+    const livePlayer = liveRef.current.player;
+    if (screen !== 'PLAYING' || activePanel !== null || livePlayer.isDead || livePlayer.isVictory) {
+      clearRestartConfirm();
+      return;
+    }
+    const now = performance.now();
+    const armedAt = restartConfirmAtRef.current;
+
+    if (armedAt !== null) {
+      const elapsed = now - armedAt;
+      if (elapsed < RESTART_CONFIRM_MIN_MS) return;
+      if (elapsed <= RESTART_CONFIRM_MAX_MS) {
+        clearRestartConfirm();
+        resetRoom();
+        return;
+      }
+    }
+
+    if (restartConfirmTimerRef.current !== null) {
+      window.clearTimeout(restartConfirmTimerRef.current);
+    }
+    restartConfirmAtRef.current = now;
+    setRestartConfirmVisible(true);
+    restartConfirmTimerRef.current = window.setTimeout(() => {
+      restartConfirmTimerRef.current = null;
+      restartConfirmAtRef.current = null;
+      setRestartConfirmVisible(false);
+    }, RESTART_CONFIRM_MAX_MS);
+  }, [screen, activePanel, liveRef, clearRestartConfirm, resetRoom]);
+
+  requestRestartRoomRef.current = requestRestartRoom;
+
   const remainingHearts = hearts.filter(heart => !heart.collected).length;
   const readyPower = Boolean(player.powerType && player.powerAvailable && !player.powerUsed);
   const safeUnlockedIndex = Math.max(0, Math.min(unlockedLevel, LEVELS.length - 1));
@@ -118,13 +176,13 @@ export default function App() {
 
   const closeAllPanels = useCallback((resumeIfPaused = true) => {
     setPanelStack([]);
-    if (resumeIfPaused && wasPlayingRef.current) {
+    if (resumeIfPaused && (wasPlayingRef.current || screen === 'PAUSED')) {
       wasPlayingRef.current = false;
       setScreen('PLAYING');
     } else if (!resumeIfPaused) {
       wasPlayingRef.current = false;
     }
-  }, [setScreen]);
+  }, [screen, setScreen]);
 
   const openRootPanel = useCallback((next: ConsolePanel) => {
     if (screen === 'PLAYING') {
@@ -145,17 +203,16 @@ export default function App() {
   }, [screen, setScreen]);
 
   const handleBackPanel = useCallback(() => {
-    setPanelStack(prev => {
-      if (prev.length <= 1) {
-        if (wasPlayingRef.current) {
-          wasPlayingRef.current = false;
-          setScreen('PLAYING');
-        }
-        return [];
-      }
-      return prev.slice(0, -1);
-    });
-  }, [setScreen]);
+    if (panelStack.length === 0) {
+      setTitleMenuOpen(false);
+      return;
+    }
+    if (panelStack.length === 1) {
+      closeAllPanels(true);
+      return;
+    }
+    setPanelStack(prev => prev.slice(0, -1));
+  }, [panelStack.length, closeAllPanels]);
 
   const handleToggleMenu = useCallback(() => {
     if (panelStack[0] === 'settings') {
@@ -166,12 +223,14 @@ export default function App() {
   }, [panelStack, closeAllPanels, openRootPanel]);
 
   const handleToggleStart = useCallback(() => {
-    if (panelStack[0] === 'start') {
+    if (screen === 'TITLE' && !titleMenuOpen && !activePanel) {
+      setTitleMenuOpen(true);
+    } else if (activePanel) {
       closeAllPanels(true);
     } else {
-      openRootPanel('start');
+      openRootPanel('settings');
     }
-  }, [panelStack, closeAllPanels, openRootPanel]);
+  }, [activePanel, screen, titleMenuOpen, closeAllPanels, openRootPanel]);
 
   const handleSelectHeroSkin = (skin: HeroSkin) => {
     sound.playSelect();
@@ -211,6 +270,11 @@ export default function App() {
   };
 
   const handleRestartRoom = () => {
+    clearRestartConfirm();
+    if (liveRef.current.player.isDead || liveRef.current.player.isVictory) {
+      closeAllPanels(true);
+      return;
+    }
     closeAllPanels(false);
     resetRoom();
   };
@@ -218,6 +282,7 @@ export default function App() {
   const handleGoHome = () => {
     closeAllPanels(false);
     sound.stopBgm();
+    setTitleMenuOpen(false);
     setScreen('TITLE');
   };
 
@@ -239,13 +304,7 @@ export default function App() {
       <span>50/50 SALAS</span>
       <span>{player.score} pts</span>
     </>
-  ) : (
-    <>
-      <span>NEW LOLO</span>
-      <span>{unlockedCount}/{LEVELS.length} salas</span>
-      <span>Rec {highScore}</span>
-    </>
-  );
+  ) : null;
 
   const panelLabel =
     activePanel === 'settings'
@@ -259,47 +318,37 @@ export default function App() {
       : 'Menu Start';
 
   const panelContent =
-    activePanel === 'settings' ? (
-      <>
-        <div className="gba-display-panel-head">
-          <h2>Configurações</h2>
-        </div>
-        <div className="gba-panel-list">
-          <button type="button" className="gba-panel-primary" onClick={() => closeAllPanels(true)}>
-            {inMatch ? 'Retomar partida' : 'Fechar'}
+    activePanel === 'settings' ? (tab: SettingsTab) => {
+      if (tab === 'Áudio') {
+        return <button type="button" aria-pressed={!muted} onClick={handleToggleMute}>
+          Áudio: {muted ? 'Desligado' : 'Ligado'}
+        </button>;
+      }
+      if (tab === 'Personagem') {
+        return HERO_OPTIONS.map(option => (
+          <button type="button" key={option.id} aria-pressed={heroSkin === option.id}
+            onClick={() => handleSelectHeroSkin(option.id)} className="gba-panel-hero-btn">
+            <PixelSpriteIcon spriteKey={option.spriteKey} alt="" className="w-8 h-8" />
+            {option.label}
           </button>
-          <button type="button" aria-pressed={!muted} onClick={handleToggleMute}>
-            Áudio: {muted ? 'Desligado' : 'Ligado'}
+        ));
+      }
+      if (tab === 'Console') return null;
+      return <>
+        {inMatch && <button type="button" onClick={() => closeAllPanels(true)}>Retomar partida</button>}
+        <button type="button" onClick={handleToggleGraphicsMode}>
+          Modo: {graphicsMode === '3D_ALBW' ? '3D Diorama' : '2D GBA'}
+        </button>
+        {graphicsMode === '2D_GBA' && (
+          <button type="button" aria-pressed={crtEnabled} onClick={() => setCrtEnabled(value => !value)}>
+            Efeito CRT: {crtEnabled ? 'Ligado' : 'Desligado'}
           </button>
-          <button type="button" onClick={handleToggleGraphicsMode}>
-            Modo: {graphicsMode === '3D_ALBW' ? '3D Diorama' : '2D GBA'}
-          </button>
-          {graphicsMode === '2D_GBA' && (
-            <button type="button" aria-pressed={crtEnabled} onClick={() => setCrtEnabled(value => !value)}>
-              Efeito CRT: {crtEnabled ? 'Ligado' : 'Desligado'}
-            </button>
-          )}
-          <button type="button" onClick={() => pushPanel('manual')}>
-            História e manual
-          </button>
-        </div>
-        <h3>Personagem</h3>
-        <div className="gba-panel-grid-3">
-          {HERO_OPTIONS.map(opt => (
-            <button
-              type="button"
-              key={opt.id}
-              aria-pressed={heroSkin === opt.id}
-              onClick={() => handleSelectHeroSkin(opt.id)}
-              className="gba-panel-hero-btn"
-            >
-              <PixelSpriteIcon spriteKey={opt.spriteKey} alt={opt.label} className="w-5 h-5" />
-              <span>{opt.label}</span>
-            </button>
-          ))}
-        </div>
-      </>
-    ) : activePanel === 'start' ? (
+        )}
+        <button type="button" onClick={() => pushPanel('levels')}>Seleção de salas</button>
+        <button type="button" onClick={() => pushPanel('manual')}>História e manual</button>
+        {inMatch && <button type="button" onClick={() => pushPanel('start')}>Opções da partida</button>}
+      </>;
+    } : activePanel === 'start' ? (
       <>
         <div className="gba-display-panel-head">
           <h2>{inMatch ? 'Partida pausada' : screen === 'GAME_OVER' ? 'Fim de jogo' : screen === 'ALL_CLEAR' ? 'Vitória' : 'Iniciar'}</h2>
@@ -385,21 +434,33 @@ export default function App() {
     ) : null;
 
   return (
-    <main className="min-h-screen w-full bg-[#141b1b] text-slate-100 flex flex-col items-center justify-center p-2 sm:p-4 select-none overflow-x-hidden">
+    <main className="lolo-console-page select-none">
       <ConsoleShell
         screen={screen}
+        titleMenuOpen={titleMenuOpen}
         activePanel={activePanel}
         panelDepth={panelStack.length}
         panelContent={panelContent}
         panelLabel={panelLabel}
+        settingsSummary={
+          <div className="lolo-settings-summary">
+            <PixelSpriteIcon spriteKey={spriteAtlas.getHeroSpriteKey(heroSkin)} alt="" className="lolo-settings-portrait" />
+            <div>
+              <strong>{HERO_OPTIONS.find(option => option.id === heroSkin)?.label}</strong>
+              <p>{inMatch ? `Mundo ${currentLevel.world} · Sala ${currentLevel.roomNumber}` : `${unlockedCount}/${LEVELS.length} salas liberadas`}</p>
+              {inMatch && <p>{player.lives} vidas · {player.score} pontos</p>}
+            </div>
+          </div>
+        }
         hint={currentLevel.hint}
+        notice={restartConfirmVisible && !player.isDead && !player.isVictory ? RESTART_CONFIRM_TEXT : null}
         status={statusBar}
         bLabel={readyPower ? 'B: usar poder especial' : 'B: reiniciar sala'}
         onMove={movePlayer}
         onA={shootMagic}
-        onB={readyPower ? useSpecialPower : resetRoom}
+        onB={readyPower ? useSpecialPower : requestRestartRoom}
         onUndo={undo}
-        onRestart={resetRoom}
+        onRestart={requestRestartRoom}
         onToggleMenu={handleToggleMenu}
         onToggleStart={handleToggleStart}
         onBackPanel={handleBackPanel}
@@ -436,18 +497,33 @@ export default function App() {
         )}
 
         {screen === 'TITLE' && (
-          <div className="gba-lolo-screen">
-            <TitleScreen
-              unlockedLevel={unlockedLevel}
-              highScore={highScore}
-              heroSkin={heroSkin}
-              onSelectHeroSkin={handleSelectHeroSkin}
-              onStartGame={handleStartNewGame}
-              onContinue={handleContinueGame}
-              onOpenLevelSelect={() => openRootPanel('levels')}
-              onOpenStory={() => openRootPanel('manual')}
-            />
-          </div>
+          <section id="campaign" data-screen={titleMenuOpen ? 'title' : 'press'} aria-label="Menu inicial">
+            <div className="illustration" aria-hidden="true">
+              <div className="art lolo-title-art">
+                <PixelSpriteIcon spriteKey={spriteAtlas.getHeroSpriteKey(heroSkin)} alt="" className="lolo-title-hero" />
+                <PixelSpriteIcon spriteKey="PRINCESS_LALA" alt="" className="lolo-title-hero" />
+              </div>
+            </div>
+            <h1 className="lolo-title-name">Guardiões do Castelo</h1>
+            <div className="content">
+              <div className="main-menu">
+                {titleMenuOpen ? (
+                  <>
+                    {hasProgress && <button className="option" type="button" onClick={handleContinueGame}>Continuar</button>}
+                    <button className="option" type="button" onClick={handleStartNewGame}>Novo jogo</button>
+                  </>
+                ) : (
+                  <button className="option" type="button" onClick={() => setTitleMenuOpen(true)}>Pressione A ou toque</button>
+                )}
+              </div>
+              {titleMenuOpen && (
+                <div className="hints">
+                  <span className="hint-info"><kbd>A</kbd> Selecionar</span>
+                  <button className="hint" type="button" data-console-shortcut onClick={handleBackPanel}><kbd>B</kbd> Voltar</button>
+                </div>
+              )}
+            </div>
+          </section>
         )}
 
         {screen === 'GAME_OVER' && (

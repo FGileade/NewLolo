@@ -42,14 +42,14 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
       {/* Live Pixel Art Characters Stage */}
       <div className="relative z-10 flex items-end justify-center gap-4 px-4 py-2 rounded-xl bg-[#141b1b]/70 border border-[#695953]/75 w-full max-w-[260px]">
-        <PixelSpriteIcon spriteKey={activeHeroKey} alt="Lolo" className="w-10 h-10 animate-bounce" />
+        <PixelSpriteIcon spriteKey={activeHeroKey} alt="Guardião" className="w-10 h-10 animate-bounce" />
         <div className="flex flex-col items-center justify-center pb-1 gap-0.5">
           <PixelSpriteIcon spriteKey="HEART_FULL" alt="Coração" className="w-5 h-5 animate-pulse" />
           <PixelSpriteIcon spriteKey="CHEST_OPEN" alt="Baú" className="w-5 h-5" />
         </div>
         <PixelSpriteIcon
           spriteKey="PRINCESS_LALA"
-          alt="Princesa Lala"
+          alt="Princesa"
           className="w-10 h-10 animate-bounce [animation-delay:0.2s]"
         />
       </div>
@@ -60,7 +60,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           GAME BOY ADVANCE EDITION
         </span>
         <h1 className="text-sm sm:text-base font-extrabold text-transparent bg-clip-text bg-gradient-to-b from-[#fce2ca] via-[#ffbc75] to-[#d14b34] drop-shadow-[0_2px_2px_rgba(20,27,27,0.95)] tracking-tight leading-snug">
-          ADVENTURES OF LOLO
+          GUARDIÕES DO CASTELO
         </h1>
         <div className="flex items-center justify-center gap-1.5 text-[7px] text-[#f1c471] tabular-nums">
           <span>5 MUNDOS</span>

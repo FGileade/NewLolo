@@ -1,0 +1,1391 @@
+/* Console from A Última Jornada /jogar/ (build 20261203174237440), filtered for New Lolo. */
+
+#lolo-console {
+  --console-type: "Segoe UI", Roboto, system-ui, sans-serif;
+}
+
+#j-painel, #lolo-console :is(.gba-ombro,.gba-ab button,.gba-dpad button,.gba-peq button) {
+  -webkit-font-smoothing: antialiased;
+  font-family: var(--console-type) !important;
+}
+
+#j-painel {
+  overscroll-behavior: contain;
+  background: linear-gradient(150deg,#18223c,#0b1122 62%);
+  border-radius: 18px 0 0 18px;
+  gap: 14px;
+  width: min(100%,440px);
+  padding: clamp(12px,2vw,22px);
+}
+
+#j-painel :is(button,input,select,h3) {
+  -webkit-font-smoothing: antialiased;
+  font-family: var(--console-type) !important;
+}
+
+#j-painel button {
+  border-radius: 10px;
+  min-height: 44px;
+  font-size: .9rem !important;
+  font-weight: 600 !important;
+}
+
+#j-painel p {
+  font-size: .85rem !important;
+  line-height: 1.5 !important;
+}
+
+#j-painel h3 {
+  font-size: 1.1rem !important;
+  font-weight: 650 !important;
+}
+
+#j-painel :focus-visible {
+  outline: 3px solid var(--con-label);
+  outline-offset: 2px;
+}
+
+#j-painel .gba-menu-tabs {
+  background: #0b1122;
+  border: 1px solid #414e69;
+  border-radius: 14px;
+  gap: 2px;
+  padding: 4px;
+  position: static;
+}
+
+#j-painel .gba-menu-tabs button {
+  color: #c6d2e9;
+  background: 0 0;
+  border: 0;
+}
+
+#j-painel .gba-menu-tabs [aria-selected=true] {
+  background: var(--con-label);
+  color: #151922;
+}
+
+#j-painel .control-touch-row {
+  border-bottom: 1px solid #414e69;
+  padding-block: 5px;
+}
+
+@media (width<=480px) {
+  #j-painel {
+    border-radius: 16px 0 0 16px;
+    width: 94%;
+  }
+}
+
+#j-painel .console-menu-header button {
+  background: 0 0;
+  width: 44px;
+  padding: 0;
+  font-size: 1.5rem !important;
+}
+
+#j-painel .gba-menu-tabs {
+  grid-template-columns: 1fr 1.4fr 1fr;
+}
+
+#j-painel .gba-menu-tabs button {
+  overflow-wrap: anywhere;
+}
+
+#lolo-console [data-area=screen] {
+  min-width: 0;
+}
+
+#lolo-console #j-painel {
+  max-height: 100dvh;
+  overflow-y: auto;
+}
+
+@media (width<=1099px),(aspect-ratio<=799/500),(height<=479px) {
+  #lolo-console {
+    align-content: start;
+    max-width: 900px;
+  }
+  #lolo-console .gba-tela {
+    margin-inline: 0;
+  }
+}
+
+#lolo-console #j-painel :is(button,input,select):focus {
+  outline: 2px solid var(--con-label);
+  outline-offset: -3px;
+  background-image: linear-gradient(#ffffff24,#ffffff10);
+  box-shadow: inset 0 0 0 5px #101321;
+}
+
+#lolo-console #campaign:not([hidden]) {
+  z-index: 4;
+  box-sizing: border-box;
+  color: #f4f1e8;
+  text-align: left;
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
+  background: linear-gradient(160deg,#151d36,#070912 70%);
+  border-radius: 4px;
+  flex-direction: column;
+  gap: 6px;
+  padding: clamp(8px,2.4vw,22px);
+  font: clamp(14px,2vw,18px)/1.35 Segoe UI,Roboto,system-ui,sans-serif;
+  display: flex;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+#lolo-console #campaign:focus {
+  outline: none;
+}
+
+#campaign h2 {
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--con-label);
+  flex: none;
+  margin: 0;
+  font-size: .82em;
+  font-weight: 700;
+}
+
+#campaign p {
+  margin: 0;
+}
+
+#campaign .content {
+  flex-direction: column;
+  flex: 1;
+  gap: 4px;
+  min-height: 0;
+  animation: .28s ease-out campaign-in;
+  display: flex;
+  overflow: auto;
+}
+
+#lolo-console #campaign button {
+  font-family: inherit !important;
+}
+
+#lolo-console #campaign .option {
+  color: #e4e6ef;
+  text-align: left;
+  letter-spacing: .04em;
+  cursor: pointer;
+  touch-action: pan-y;
+  background: 0 0;
+  border: 0;
+  border-radius: 0;
+  flex: none;
+  min-height: 44px;
+  padding: 6px 12px 6px 28px;
+  font-weight: 600;
+  transition: background-color .15s,color .15s;
+  position: relative;
+  font-size: 1.05em !important;
+}
+
+#lolo-console #campaign .option:focus {
+  color: #fff;
+  box-shadow: inset 3px 0 0 var(--con-label);
+  background: linear-gradient(90deg,#ffffff38,#ffffff12 65%,#0000);
+  outline: none;
+}
+
+#lolo-console #campaign .option:focus:before {
+  content: "▸" / "";
+  color: var(--con-label);
+  position: absolute;
+  inset-inline-start: 11px;
+}
+
+#lolo-console #campaign .option:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+#campaign .hints {
+  color: #d5d9e6;
+  flex-wrap: wrap;
+  flex: none;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px 14px;
+  font-size: .78em;
+  display: flex;
+}
+
+#campaign .hints:empty {
+  display: none;
+}
+
+#lolo-console #campaign .hint {
+  color: #f4f1e8;
+  cursor: pointer;
+  background: 0 0;
+  border: 0;
+  border-radius: 6px;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 8px;
+  display: flex;
+  position: relative;
+  font-size: 1em !important;
+}
+
+#lolo-console #campaign .hint:focus {
+  background: #ffffff1f;
+  outline: none;
+}
+
+#campaign .hint-info {
+  align-items: center;
+  gap: 7px;
+  display: flex;
+}
+
+#campaign :is(.hint,.hint-info) kbd {
+  box-sizing: border-box;
+  border: 1px solid var(--con-label);
+  text-align: center;
+  min-width: 1.7em;
+  color: var(--con-label);
+  border-radius: 99px;
+  padding: 1px 5px;
+  font: 700 .9em/1.5 Segoe UI,Roboto,system-ui,sans-serif;
+}
+
+#lolo-console #j-select {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#lolo-console #campaign:is([data-screen=press],[data-screen=title]) {
+  padding: 0;
+}
+
+#campaign:is([data-screen=press],[data-screen=title]) h2 {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  position: absolute;
+  overflow: hidden;
+}
+
+#campaign:is([data-screen=press],[data-screen=title]) .illustration {
+  position: absolute;
+  inset: 0;
+}
+
+#campaign:is([data-screen=press],[data-screen=title]) .art {
+  background: 50%/cover no-repeat;
+  width: 100%;
+  height: 100%;
+}
+
+#campaign:is([data-screen=press],[data-screen=title]) .illustration:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+#campaign[data-screen=press] .illustration:after {
+  background: linear-gradient(0deg,#070912 0 15%,#0000 38%);
+}
+
+#campaign[data-screen=title] .illustration:after {
+  background: linear-gradient(0deg,#070912 0 15%,#070912b3 30%,#0000 62%),linear-gradient(90deg,#070912e6,#0000 65%);
+}
+
+#campaign[data-screen=press] .content {
+  justify-content: flex-end;
+}
+
+#lolo-console #campaign[data-screen=press] .option {
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  box-shadow: none;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: .2em;
+  text-shadow: 0 2px 6px #000;
+  background: 0 0;
+  justify-content: center;
+  align-items: flex-end;
+  padding: 0 12px 3%;
+  animation: 1.8s ease-in-out infinite campaign-pulse;
+  display: flex;
+  position: absolute;
+  inset: 0;
+}
+
+#lolo-console #campaign[data-screen=press] .option:before {
+  content: none;
+}
+
+#campaign[data-screen=press] .hints {
+  display: none;
+}
+
+#campaign[data-screen=title] .content {
+  justify-content: flex-end;
+  padding: 0 0 0 clamp(8px,3vw,28px);
+}
+
+#campaign .main-menu {
+  z-index: 1;
+  text-transform: uppercase;
+  flex-direction: column;
+  width: min(70%,17em);
+  display: flex;
+  position: relative;
+}
+
+#campaign[data-screen=title] .hints {
+  z-index: 1;
+  padding: 0 8px 2px;
+  position: relative;
+}
+
+@keyframes campaign-in {
+  0% {
+    opacity: 0;
+  }
+}
+
+@keyframes campaign-pulse {
+  50% {
+    opacity: .4;
+  }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  #campaign .content, #lolo-console #campaign[data-screen=press] .option {
+    animation: none;
+  }
+}
+
+#lolo-console .gba-ombro {
+  height: 44px;
+}
+
+#lolo-console .gba-peq button {
+  width: 44px;
+  height: 44px;
+}
+
+#lolo-console .gba-dpad {
+  width: clamp(132px,38vw,144px);
+}
+
+#lolo-console .gba-gear, #lolo-console .gba-menu-tabs[hidden] {
+  display: none;
+}
+
+@media (orientation:portrait) {
+  #lolo-console {
+    padding-bottom: max(22px,env(safe-area-inset-bottom));
+    grid-template-rows: auto auto minmax(0,1fr) auto minmax(0,1fr) auto;
+    grid-template-areas: "screen screen screen screen""l gear gear r"". . . .""dpad dpad ab ab"". . . .""logo meta meta spk";
+    align-content: stretch;
+  }
+  #lolo-console [data-area=l], #lolo-console [data-area=r] {
+    margin-top: 0;
+  }
+  #lolo-console .gba-ombro {
+    width: 100%;
+  }
+  #lolo-console .gba-gear {
+    grid-area: gear;
+    justify-self: center;
+    display: flex;
+  }
+  #lolo-console #j-gear {
+    color: var(--gamepad-marking);
+    text-shadow: var(--gamepad-marking-relief);
+  }
+  #lolo-console .gba-ab {
+    height: 136px;
+  }
+  #lolo-console .gba-ab .a {
+    top: 4px;
+    bottom: auto;
+    right: 0;
+  }
+  #lolo-console .gba-ab .b {
+    top: auto;
+    bottom: 4px;
+    left: 4px;
+  }
+  #lolo-console .gba-spk {
+    gap: 5px;
+    width: 92%;
+    margin-top: 8px;
+    display: flex;
+    transform: rotate(-12deg);
+  }
+  #lolo-console .gba-spk i {
+    background: #04081475;
+    width: 100%;
+    height: 5px;
+    box-shadow: inset 0 1px 2px #0000008c,0 1px #ffffff26;
+  }
+}
+
+@media (orientation:landscape) and (height<=479px) {
+  #lolo-console {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    min-height: 0;
+    padding: max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+    grid-template-columns: clamp(136px,22vw,180px) minmax(0,1fr) minmax(0,1fr) clamp(136px,22vw,180px);
+    grid-template-areas: "l screen screen r""dpad screen screen ab""logo meta meta spk";
+    align-content: center;
+    gap: 4px 8px;
+  }
+  #lolo-console .gba-tela {
+    width: min(100%,150dvh - 162px);
+    margin: 0 auto;
+  }
+  #lolo-console [data-area=l], #lolo-console [data-area=r] {
+    align-self: start;
+  }
+  #lolo-console .gba-logo-img {
+    width: 38px;
+  }
+  #lolo-console .gba-meta {
+    justify-self: center;
+  }
+  #lolo-console .gba-ab {
+    width: 136px;
+    height: 112px;
+  }
+  #lolo-console .gba-ab button {
+    width: 60px;
+  }
+}
+
+#lolo-console #j-painel {
+  width: 100%;
+  box-shadow: none;
+  padding: max(12px,env(safe-area-inset-top)) max(16px,calc((100% - 860px)/2)) max(10px,env(safe-area-inset-bottom));
+  background: linear-gradient(160deg,#151d36f5,#070912fc 65%);
+  border: 0;
+  border-radius: 0;
+  gap: 10px;
+  animation: .22s ease-out campaign-in;
+}
+
+#lolo-console #j-painel .console-menu-header h2 {
+  letter-spacing: .3em;
+  text-transform: uppercase;
+  color: var(--con-label);
+  font-size: 1.05rem;
+}
+
+#lolo-console #j-painel .console-menu-header button {
+  box-shadow: none;
+  border: 0;
+}
+
+#lolo-console #j-painel .gba-menu-tabs {
+  background: 0 0;
+  border: 0;
+  border-bottom: 1px solid #ffffff26;
+  border-radius: 0;
+  padding: 0;
+}
+
+#lolo-console #j-painel .gba-menu-tabs button {
+  box-shadow: none;
+  color: #c3c9da;
+  text-transform: uppercase;
+  background: 0 0;
+  border: 0;
+  border-bottom: 3px solid #0000;
+  border-radius: 0;
+  padding: 6px 2px;
+  letter-spacing: .06em !important;
+  font-size: .78rem !important;
+}
+
+#lolo-console #j-painel .gba-menu-tabs button[aria-selected=true] {
+  color: #fff;
+  border-bottom-color: var(--con-label);
+  background: 0 0;
+}
+
+#lolo-console #j-painel .gba-menu-primary {
+  text-transform: uppercase;
+  color: #fff !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+  background: 0 0 !important;
+  border-color: #ffffff1f !important;
+}
+
+#lolo-console #j-painel .gba-menu-panel button[aria-pressed=true] {
+  color: var(--con-label);
+  border-bottom: 2px solid var(--con-label);
+}
+
+#lolo-console #j-painel .gba-menu-panel button[aria-pressed=true]:after {
+  content: "✓" / "";
+  margin-inline-start: 8px;
+}
+
+#lolo-console #j-painel :is(button,input,select):focus {
+  box-shadow: inset 3px 0 0 var(--con-label);
+  background-image: linear-gradient(90deg,#ffffff38,#ffffff12 65%,#0000);
+  outline: none;
+}
+
+#lolo-console #j-painel :is(input,select) {
+  border: 0;
+  border-bottom: 2px solid #ffffff4d;
+  border-radius: 0;
+}
+
+#lolo-console #j-painel :is(input,select):focus {
+  outline: 2px solid var(--con-label);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+@media (width<=480px) {
+  #lolo-console #j-painel .gba-menu-tabs {
+    justify-content: space-between;
+    display: flex;
+  }
+  #lolo-console #j-painel .gba-menu-tabs button {
+    text-transform: none;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    letter-spacing: 0 !important;
+    font-size: .74rem !important;
+  }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  #lolo-console #j-painel {
+    animation: none;
+  }
+}
+
+#lolo-console #j-painel #j-fechar[hidden] {
+  display: none;
+}
+
+#lolo-console #j-painel .gba-menu-tabs button {
+  min-width: 44px;
+}
+
+#lolo-console #j-painel>* {
+  flex-shrink: 0;
+}
+
+#lolo-console #j-painel .volume-row input {
+  min-width: 0;
+  min-height: 44px;
+  accent-color: var(--con-label);
+  touch-action: none;
+  flex: 1;
+}
+
+#lolo-console #j-painel .gba-menu-panel button small {
+  letter-spacing: 0;
+  color: #c3c9da;
+  font-size: .72rem;
+  font-weight: 400;
+  display: block;
+}
+
+#lolo-console #j-painel .gba-menu-panel button.menu-save {
+  border-left: 4px solid #ffd978 !important;
+}
+
+#lolo-console #j-painel .gba-menu-panel button.menu-save small {
+  color: #ffd978;
+}
+
+#lolo-console #j-painel .gba-menu-panel button.menu-quit {
+  margin-top: 10px;
+  border-left: 4px solid #ff7380 !important;
+}
+
+#lolo-console #j-painel .menu-quit, #lolo-console #j-painel .menu-quit small {
+  color: #ff9da3 !important;
+}
+
+#lolo-console #j-painel .menu-exit-confirm {
+  z-index: 20;
+  text-align: center;
+  background: #070912f7;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  display: flex;
+  position: fixed;
+  inset: 0;
+}
+
+#lolo-console #j-painel .menu-exit-confirm[hidden] {
+  display: none;
+}
+
+#lolo-console #j-painel .menu-exit-confirm button {
+  color: #fff;
+  background-color: #0000;
+  border: 0;
+  border-bottom: 1px solid #fff3;
+  border-radius: 0;
+  width: min(100%,18em);
+}
+
+.gba:fullscreen {
+  border-radius: 0;
+  align-content: center;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  overflow: auto;
+}
+
+.gba {
+  --con-body: #293f88;
+  --con-edge: #17275d;
+  --con-face: #405fb0;
+  --con-btn: #17213f;
+  --con-txt: #d7e2ff;
+  --con-label: #9fb3ed;
+  border: 2px solid var(--con-edge);
+  max-width: 440px;
+  color: var(--con-txt);
+  background: linear-gradient(145deg,#4766b0 0%,#293f88 38%,#203573 100%);
+  border-radius: 30px;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  grid-template-areas: "screen screen screen screen""l. .r""dpad dpad ab ab""logo meta meta spk";
+  gap: 12px 10px;
+  margin: 18px auto 8px;
+  padding: 18px 16px 20px;
+  display: grid;
+  position: relative;
+  box-shadow: inset 0 2px #ffffff4d,inset 0 -5px #07103138,0 16px 40px #0000006b;
+}
+
+.gba:before {
+  content: "";
+  pointer-events: none;
+  border: 1px solid #cddcff24;
+  border-radius: 25px;
+  position: absolute;
+  inset: 5px;
+}
+
+.gba [data-area=screen] {
+  grid-area: screen;
+}
+
+.gba [data-area=l] {
+  grid-area: l;
+}
+
+.gba [data-area=r] {
+  grid-area: r;
+}
+
+.gba [data-area=logo] {
+  grid-area: logo;
+}
+
+.gba [data-area=dpad] {
+  grid-area: dpad;
+}
+
+.gba [data-area=ab] {
+  grid-area: ab;
+}
+
+.gba [data-area=meta] {
+  grid-area: meta;
+}
+
+.gba [data-area=spk] {
+  grid-area: spk;
+}
+
+.gba h2, .gba .gba-ajuda {
+  margin: 0;
+}
+
+.gba-tela {
+  --display-rim: color-mix(in srgb,var(--con-face) 42%,white);
+  background: linear-gradient(#03050a,#11192a) padding-box, linear-gradient(155deg,var(--display-rim),var(--con-edge) 38%,#090e1c 72%,#394d76) border-box;
+  border: 5px solid #0000;
+  border-radius: 13px;
+  margin: 8px 8px 12px;
+  padding: 2px;
+  line-height: 0;
+  position: relative;
+  box-shadow: inset 0 0 0 1px #03050a,0 1px #ffffff2e,0 3px #0408189e,0 7px 14px #030a206b;
+}
+
+.gba-tela canvas {
+  aspect-ratio: 3/2;
+  width: 100%;
+  image-rendering: pixelated;
+  touch-action: none;
+  background: #0c0e14;
+  border-radius: 5px;
+  display: block;
+  box-shadow: 0 0 0 1px #000c;
+}
+
+.gba-tela canvas:focus-visible {
+  outline-offset: 3px;
+  outline: 3px solid #ffd666;
+}
+
+.gba button {
+  font-family: var(--font);
+  cursor: pointer;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  color: var(--con-txt);
+}
+
+.gba button:focus-visible {
+  outline-offset: 2px;
+  outline: 3px solid #ffd666;
+}
+
+.gba-ombro {
+  letter-spacing: .12em;
+  text-shadow: 0 1px 2px #111;
+  background: linear-gradient(#718bd2 0%,#405caa 58%,#344b91 100%);
+  border: 2px solid #0a14379e;
+  border-radius: 14px 14px 8px 8px;
+  place-self: center;
+  width: min(100%,112px);
+  height: 34px;
+  margin: 4px 0;
+  font-size: .9rem;
+  font-weight: 800;
+  box-shadow: inset 0 2px #ffffff6b,0 3px #0d1b48c7,0 5px 8px #00000040;
+}
+
+[data-area=l] .gba-ombro {
+  border-top-left-radius: 20px;
+  justify-self: start;
+}
+
+[data-area=r] .gba-ombro {
+  border-top-right-radius: 20px;
+  justify-self: end;
+}
+
+.gba-ombro:active, .gba-ombro[aria-pressed=true] {
+  filter: brightness(1.2);
+}
+
+.gba-logo {
+  pointer-events: none;
+  color: #a9bcf5;
+  filter: drop-shadow(0 -1px #dcf0ffb3)drop-shadow(0 2px #224667)drop-shadow(0 2px #102139)drop-shadow(0 3px 4px #0000006b);
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  display: flex;
+}
+
+.gba-dpad {
+  aspect-ratio: 1;
+  place-self: center;
+  width: clamp(110px,38vw,140px);
+  position: relative;
+}
+
+.gba-dpad button {
+  isolation: isolate;
+  background: 0 0;
+  border: 0;
+  width: 34%;
+  height: 34%;
+  padding: 0;
+  font-size: 1rem;
+  position: absolute;
+}
+
+.gba-dpad button:before {
+  content: "";
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(145deg,#283653,#10182c);
+  border: 2px solid #0000007a;
+  position: absolute;
+  inset: 2px;
+  box-shadow: inset 0 2px #fff3,0 3px 5px #00000073;
+}
+
+.gba-dpad .u:before {
+  border-radius: 12px 12px 18px 18px;
+}
+
+.gba-dpad .d:before {
+  border-radius: 18px 18px 12px 12px;
+}
+
+.gba-dpad .l:before {
+  border-radius: 12px 18px 18px 12px;
+}
+
+.gba-dpad .r:before {
+  border-radius: 18px 12px 12px 18px;
+}
+
+.gba-dpad .u {
+  top: 0;
+  left: 33%;
+}
+
+.gba-dpad .d {
+  bottom: 0;
+  left: 33%;
+}
+
+.gba-dpad .l {
+  top: 33%;
+  left: 0;
+}
+
+.gba-dpad .r {
+  top: 33%;
+  right: 0;
+}
+
+.gba-ab {
+  place-self: center;
+  width: clamp(120px,40vw,150px);
+  height: clamp(100px,34vw,124px);
+  position: relative;
+}
+
+.gba-ab button {
+  aspect-ratio: 1;
+  color: #fff;
+  text-shadow: 0 1px 2px #28102f;
+  background: linear-gradient(145deg,#c07bcd,#773e9c);
+  border: 2px solid #1208289e;
+  border-radius: 50%;
+  width: clamp(52px,17vw,64px);
+  font-size: 1.3rem;
+  font-weight: 800;
+  position: absolute;
+  box-shadow: inset 0 3px 4px #ffffff5c,0 4px #40265c,0 7px 10px #0006;
+}
+
+.gba-ab button:active, .gba-ab button[aria-pressed=true] {
+  filter: brightness(1.6);
+  background: #1e4fc4;
+}
+
+.gba-ab .b {
+  bottom: 2px;
+  left: 0;
+}
+
+.gba-ab .a {
+  top: 2px;
+  right: 0;
+}
+
+.gba-peq {
+  flex-direction: column;
+  align-self: center;
+  align-items: center;
+  gap: 4px;
+  display: flex;
+}
+
+.gba-peq button {
+  background: linear-gradient(145deg,#42537c,#202a46);
+  border: 2px solid #080f26a6;
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  font-size: 1rem;
+  box-shadow: inset 0 2px 3px #ffffff40,0 3px #11182b,0 5px 7px #00000059;
+}
+
+.gba-peq span {
+  font: 600 .6rem var(--font);
+  letter-spacing: .1em;
+  color: var(--con-label);
+}
+
+.gba-meta {
+  justify-content: center;
+  align-self: center;
+  gap: 18px;
+  display: flex;
+}
+
+.gba-spk {
+  pointer-events: none;
+  flex-direction: column;
+  place-self: center;
+  gap: 5px;
+  display: flex;
+  transform: rotate(-12deg);
+}
+
+.gba-spk i {
+  background: #0006;
+  border-radius: 3px;
+  width: 62px;
+  height: 5px;
+  display: block;
+}
+
+.gba-menu {
+  box-sizing: border-box;
+  color: #e6eeff;
+  z-index: 5;
+  background: linear-gradient(155deg,#121b36fb,#070c1ffc 66%);
+  border: 1px solid #7385b766;
+  border-radius: 22px;
+  flex-direction: column;
+  gap: 12px;
+  width: min(92%,420px);
+  padding: clamp(14px,3vw,22px);
+  display: flex;
+  position: absolute;
+  inset: 0 0 0 auto;
+  overflow: auto;
+  box-shadow: -10px 0 32px #080e2499;
+}
+
+.gba-menu-primary {
+  text-shadow: 0 1px #fff8;
+  box-shadow: 0 3px #8c572e,inset 0 1px #fff9;
+  color: #21182a !important;
+  background: linear-gradient(#f2cf74,#d99d3c) !important;
+  border-color: #ffe29b !important;
+  min-height: 48px !important;
+}
+
+.gba-menu h3 {
+  font: 700 1rem var(--font);
+  margin: 0;
+}
+
+.gba-menu p {
+  color: #b8c8ee;
+  margin: 0;
+  font-size: .8rem;
+  line-height: 1.5;
+}
+
+.gba[data-theme=mario] {
+  --con-body: #a92e35;
+  --con-edge: #641d2b;
+  --con-face: #d9473f;
+  --con-btn: #24569b;
+  --con-txt: #fff1cf;
+  --con-label: #ffd778;
+  --dpad-face: #24569b;
+  --ab-face: #d9473f;
+}
+
+.gba[data-theme=zelda] {
+  --con-body: #39764b;
+  --con-edge: #204731;
+  --con-face: #5ca866;
+  --con-btn: #294e68;
+  --con-txt: #eef8d7;
+  --con-label: #c6e68f;
+  --dpad-face: #547c42;
+  --ab-face: #a94343;
+}
+
+.gba[data-theme=metroid] {
+  --con-body: #532d70;
+  --con-edge: #321c4a;
+  --con-face: #75409a;
+  --con-btn: #202b4b;
+  --con-txt: #f0dcff;
+  --con-label: #d7b4f5;
+  --dpad-face: #d57b32;
+  --ab-face: #347f9b;
+}
+
+.gba[data-theme] .gba-dpad button:before {
+  background: linear-gradient(145deg,color-mix(in srgb,var(--dpad-face) 80%,white),var(--dpad-face) 55%,color-mix(in srgb,var(--dpad-face) 65%,black));
+}
+
+.gba[data-theme] .gba-ab button {
+  background: linear-gradient(145deg,color-mix(in srgb,var(--ab-face) 78%,white),var(--ab-face) 60%,color-mix(in srgb,var(--ab-face) 65%,black));
+}
+
+.gba[data-theme=mario] {
+  background: linear-gradient(145deg,#e65a4d,#b8373d 45%,#842738);
+}
+
+.gba[data-theme=zelda] {
+  background: linear-gradient(145deg,#68ad68,#39764b 45%,#28543e);
+}
+
+.gba[data-theme=metroid] {
+  background: linear-gradient(145deg,#8752a4,#532d70 45%,#3a2358);
+}
+
+.gba-menu button {
+  font: 600 .85rem var(--font);
+  color: #e6eeff;
+  background: #16265a;
+  border: 1px solid #4a64b4;
+  border-radius: 8px;
+  min-height: 42px;
+  padding: 8px 16px;
+}
+
+.gba-menu button[aria-pressed=true] {
+  color: #161a24;
+  background: #f2c230;
+  border-color: #f2c230;
+}
+
+.gba-menu[hidden] {
+  display: none;
+}
+
+.gba-dpad, .gba-dpad button {
+  touch-action: none;
+}
+
+.gba-menu-tabs {
+  z-index: 2;
+  background: #080e24;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 4px;
+  padding: 5px 0;
+  display: grid;
+  position: sticky;
+  top: -20px;
+}
+
+.gba-menu-tabs button {
+  min-height: 44px !important;
+  padding: 5px 2px !important;
+  font-size: 12px !important;
+}
+
+.gba-menu-tabs button[aria-selected=true] {
+  color: #161a24;
+  background: #f2c230;
+}
+
+.gba-menu-panel[hidden] {
+  display: none !important;
+}
+
+.gba-menu-panel {
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  display: flex;
+}
+
+@media (width>=1100px) and (aspect-ratio>=8/5) and (height>=480px) {
+  .gba {
+    grid-template: "l screen r""logo screen spk""dpad screen ab"minmax(0,1fr)".meta."/minmax(0,1fr) minmax(0,1.9fr) minmax(0,1fr);
+    max-width: 860px;
+    padding: 18px 20px;
+  }
+  .gba-meta {
+    flex-direction: row;
+    gap: 12px;
+  }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .gba * {
+    transition: none !important;
+  }
+}
+
+.gba, .gba button, .gba-menu {
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+  font-family: Ark Pixel,ui-monospace,Menlo,Consolas,monospace !important;
+}
+
+.gba-menu h3 {
+  letter-spacing: 0 !important;
+  font-size: 20px !important;
+  font-weight: 400 !important;
+}
+
+.gba-menu p {
+  color: #e6eeff !important;
+  font-size: 10px !important;
+  line-height: 14px !important;
+}
+
+.gba-menu button {
+  letter-spacing: 0 !important;
+  font-size: 20px !important;
+  font-weight: 400 !important;
+}
+
+.gba-peq span {
+  letter-spacing: .1em;
+  font-size: 10px !important;
+  font-weight: 400 !important;
+}
+
+.gba-ombro {
+  font-size: 20px !important;
+  font-weight: 400 !important;
+}
+
+.gba .gba-peq span {
+  font-family: inherit !important;
+}
+
+@media (orientation:portrait) {
+  .gba {
+    grid-template-areas: "screen screen screen screen""l l r r""dpad dpad ab ab""logo meta meta spk";
+  }
+  .gba [data-area=l], .gba [data-area=r] {
+    justify-content: center;
+    display: flex;
+  }
+  .gba-ombro {
+    width: min(100%,104px);
+    min-height: 44px;
+  }
+  .gba-ab {
+    width: min(100%,142px);
+    height: 116px;
+  }
+  .gba-ab .a {
+    width: clamp(56px,17vw,68px);
+    top: 22px;
+    right: 5%;
+  }
+  .gba-ab .b {
+    width: clamp(48px,14vw,56px);
+    bottom: 4px;
+    left: 4%;
+  }
+  .gba-peq button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (orientation:portrait) and (width<=400px) {
+  #lolo-console {
+    row-gap: 12px;
+  }
+  #lolo-console [data-area=l], #lolo-console [data-area=r] {
+    margin-top: clamp(4px,2.5dvh,20px);
+  }
+  #lolo-console .gba-ombro {
+    width: min(100%,96px);
+  }
+  #lolo-console .gba-dpad {
+    width: min(100%,136px);
+  }
+  #lolo-console .gba-ab {
+    width: min(100%,146px);
+    height: 124px;
+  }
+  #lolo-console .gba-ab .a {
+    width: 62px;
+    top: auto;
+    bottom: 22px;
+    right: 8px;
+  }
+  #lolo-console .gba-ab .b {
+    width: 50px;
+    top: 19px;
+    bottom: auto;
+    left: 9px;
+  }
+  #lolo-console :is([data-area=logo],.gba-meta) {
+    margin-top: 10px;
+  }
+  #lolo-console .gba-meta {
+    gap: 12px;
+  }
+}
+
+.gba {
+  width: 100%;
+  max-width: 520px;
+  min-height: 100dvh;
+  padding: max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+  border-width: 0;
+  border-radius: 0;
+  align-content: center;
+  margin: 0 auto !important;
+}
+
+.gba.pseudo {
+  z-index: 9999;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  min-height: 0;
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+}
+
+.gba:fullscreen {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  min-height: 0;
+  overflow: auto;
+}
+
+.gba {
+  --gamepad-marking: #83e46b;
+  --gamepad-marking-relief: 0 -1px 0 #efffe3a6, 0 1px 0 #376b29,0 2px 0 #233c20,0 3px 2px #00000080;
+  --gamepad-side: color-mix(in srgb,var(--con-btn) 62%,black);
+  --gamepad-cap: inset 0 2px 0 #ffffff8c, inset 2px 0 3px #ffffff2e,inset 0 -4px 2px #00000057;
+  --gamepad-raised-shadow: var(--gamepad-cap), 0 2px 0 var(--gamepad-side),0 5px 0 var(--gamepad-side), 0 7px 0 #070a1ceb,0 9px 9px #0000006b;
+  --gamepad-pressed-shadow: var(--gamepad-cap), 0 1px 0 var(--gamepad-side),0 2px 0 #070a1ceb,0 3px 4px #00000057;
+  --gamepad-button-travel: 5px;
+}
+
+.gba :is(.gba-ombro,.gba-ab button,.gba-peq button), .gba .gba-dpad button:before {
+  box-shadow: var(--gamepad-raised-shadow);
+}
+
+.gba :is(.gba-ombro,.gba-ab button,.gba-peq button), .gba .gba-dpad button {
+  transition: transform .145s ease-out,filter .145s ease-out,box-shadow .145s ease-out;
+}
+
+.gba .gba-dpad button:before {
+  transition: box-shadow .145s ease-out;
+}
+
+.gba :is(.gba-ombro,.gba-ab button,.gba-peq button):is(:active,[aria-pressed=true]), .gba .gba-dpad button:is(:active,[data-held]) {
+  filter: brightness(1.09);
+  transform: translateY(var(--gamepad-button-travel));
+  transition-duration: 65ms;
+}
+
+.gba :is(.gba-ombro,.gba-ab button,.gba-peq button):is(:active,[aria-pressed=true]), .gba .gba-dpad button:is(:active,[data-held]):before {
+  box-shadow: var(--gamepad-pressed-shadow);
+  transition-duration: 65ms;
+}
+
+.gba .gba-dpad button[data-held]:before {
+  border-color: currentColor;
+}
+
+.gba :is(.gba-ombro,.gba-ab button,.gba-dpad button) {
+  color: var(--gamepad-marking);
+  text-shadow: var(--gamepad-marking-relief);
+}
+
+.gba .gba-peq span {
+  color: var(--gamepad-marking);
+  text-shadow: var(--gamepad-marking-relief);
+  font-weight: 700 !important;
+}
+
+.gba .gba-peq button {
+  color: var(--gamepad-marking);
+  place-items: center;
+  display: grid;
+}
+
+.gba-config-mark {
+  pointer-events: none;
+  width: 30px;
+  height: 24px;
+  display: block;
+  overflow: hidden;
+}
+
+.gba-config-mark .gba-logo-img {
+  background: var(--gamepad-marking);
+  width: 100%;
+}
+
+.gba-control-icon {
+  pointer-events: none;
+  width: 16px;
+  height: 16px;
+  display: block;
+  position: relative;
+}
+
+.gba-control-icon--menu:before {
+  content: "";
+  background: currentColor;
+  border-radius: 1px;
+  height: 2px;
+  position: absolute;
+  inset: 2px 0 auto;
+  box-shadow: 0 5px,0 10px;
+}
+
+.gba-control-icon--view:before, .gba-control-icon--view:after {
+  content: "";
+  border: 2px solid;
+  border-radius: 1px;
+  width: 12px;
+  height: 9px;
+  position: absolute;
+}
+
+.gba-control-icon--view:before {
+  top: 1px;
+  left: 0;
+}
+
+.gba-control-icon--view:after {
+  background: #26324e;
+  bottom: 1px;
+  right: 0;
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .gba .gba-dpad button:before {
+    transition: none;
+  }
+}
+
+@media (width>=1100px) and (aspect-ratio>=8/5) and (height>=480px) {
+  .gba {
+    align-content: stretch;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    min-height: 0;
+  }
+  .gba-tela {
+    width: min(100%,150dvh - 255px);
+    margin-inline: auto;
+  }
+}

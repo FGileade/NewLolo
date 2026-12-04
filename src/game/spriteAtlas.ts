@@ -4,12 +4,11 @@
  * with exact background chroma-key removal (#686557) and zero-blur scaling.
  */
 
-export type HeroSkin = 'BLUE_HERO' | 'BLUE_SLIME' | 'GREEN_NINJA';
+export type HeroSkin = 'BLUE_HERO' | 'GREEN_NINJA';
 
 export type SpriteKey =
   // Heroes & NPCs
   | 'HERO_BLUE'
-  | 'HERO_SLIME'
   | 'HERO_NINJA'
   | 'PRINCESS_LALA'
   // Collectibles & Puzzle Objects
@@ -67,7 +66,6 @@ const SHEET_2_URL = '/assets/aistudio/preview-part-2_07e6561b.png';
 export const SPRITE_RECTS: Record<SpriteKey, SpriteRect> = {
   // Heroes & NPCs
   HERO_BLUE: { sheet: 2, x: 414, y: 140, w: 32, h: 30 },
-  HERO_SLIME: { sheet: 2, x: 378, y: 260, w: 32, h: 18 },
   HERO_NINJA: { sheet: 1, x: 108, y: 135, w: 32, h: 30 },
   PRINCESS_LALA: { sheet: 1, x: 152, y: 135, w: 30, h: 30 },
 
@@ -230,7 +228,6 @@ class SpriteAtlasManager {
   }
 
   public getHeroSpriteKey(skin: HeroSkin): SpriteKey {
-    if (skin === 'BLUE_SLIME') return 'HERO_SLIME';
     if (skin === 'GREEN_NINJA') return 'HERO_NINJA';
     return 'HERO_BLUE';
   }

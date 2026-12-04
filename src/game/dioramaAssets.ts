@@ -541,16 +541,15 @@ export function createLoloModel(skin: HeroSkin): THREE.Group {
   const group = new THREE.Group();
   group.add(createContactShadow(0.42));
 
-  const bodyColor =
-    skin === 'GREEN_NINJA' ? 0x3b8c4e : skin === 'BLUE_SLIME' ? 0x38d2eb : 0x2d8cf0;
+  const bodyColor = skin === 'GREEN_NINJA' ? 0x3b8c4e : 0x2d8cf0;
   const bootColor = skin === 'GREEN_NINJA' ? 0x2d2a32 : 0xe04848;
   const trimColor = 0xffd75e;
 
   const bodyMat = new THREE.MeshPhysicalMaterial({
     color: bodyColor,
-    roughness: skin === 'BLUE_SLIME' ? 0.14 : 0.28,
+    roughness: 0.28,
     metalness: 0.05,
-    clearcoat: skin === 'BLUE_SLIME' ? 0.85 : 0.42,
+    clearcoat: 0.42,
     clearcoatRoughness: 0.18
   });
 
@@ -629,13 +628,6 @@ export function createLoloModel(skin: HeroSkin): THREE.Group {
     addInkOutline(plate, 0.018);
     addEdgeCreases(plate, 24);
     group.add(plate);
-  } else if (skin === 'BLUE_SLIME') {
-    const crest = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), trimMat);
-    crest.position.set(0, 0.82, 0);
-    crest.castShadow = true;
-    addInkOutline(crest, 0.022);
-    addEdgeCreases(crest, 20);
-    group.add(crest);
   } else {
     // Classic golden adventurer crown/crest + pointed cap visor forward (+Z)
     const cap = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.3, 14), makeMat({ color: 0x1d62c4, roughness: 0.42 }));
