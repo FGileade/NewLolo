@@ -391,7 +391,7 @@ export function ConsoleShell({
       id="lolo-console"
       className={`gba${fullscreenFallback ? ' pseudo' : ''}`}
       data-theme={theme === 'blue' ? undefined : theme}
-      aria-label="Console NewLolo"
+      aria-label="Console Guardiões do Castelo"
     >
       <div data-area="l">
         <button type="button" className="gba-ombro" aria-label="L: desfazer ou aba anterior" onClick={() => {

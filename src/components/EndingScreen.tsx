@@ -32,11 +32,11 @@ export const EndingScreen: React.FC<EndingScreenProps> = ({ score, heroSkin, onG
 
       {/* Hero Characters Reunited */}
       <div className="flex items-center justify-center gap-4 px-4 py-2 rounded-xl bg-[#141b1b]/70 border border-[#f1c471]/65 w-full max-w-[250px]">
-        <PixelSpriteIcon spriteKey={heroKey} alt="Herói Lolo" className="w-10 h-10 animate-bounce" />
+        <PixelSpriteIcon spriteKey={heroKey} alt="Guardião" className="w-10 h-10 animate-bounce" />
         <PixelSpriteIcon spriteKey="HEART_FULL" alt="Coração" className="w-6 h-6 animate-pulse" />
         <PixelSpriteIcon
           spriteKey="PRINCESS_LALA"
-          alt="Princesa Lala"
+          alt="Princesa"
           className="w-10 h-10 animate-bounce [animation-delay:0.2s]"
         />
       </div>

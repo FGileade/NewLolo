@@ -30,7 +30,7 @@ export const StoryModal: React.FC<StoryModalProps> = ({
       <div className="p-2 bg-[#0b132b] border border-[#4a64b4]/50 rounded-lg flex flex-col gap-1 text-[11px] text-[#dce7ff] leading-snug">
         <strong className="text-[#ffe18d] text-[11px]">A Lenda do Reino de Eden</strong>
         <p className="m-0">
-          O Rei Egger aprisionou a Princesa Lala na Torre Sombria. Vença 50 salas com as mecânicas clássicas de Adventures of Lolo 1, 2 e 3 para resgatá-la.
+          O Rei Egger aprisionou a Princesa na Torre Sombria. Vença 50 salas com as mecânicas clássicas de Guardiões do Castelo para resgatá-la.
         </p>
       </div>
 
@@ -42,7 +42,7 @@ export const StoryModal: React.FC<StoryModalProps> = ({
 
       {/* Core Mechanics */}
       <div className="flex flex-col gap-1.5 text-[10px]">
-        <strong className="text-[#adbc3a] text-[11px]">Regras de Lolo</strong>
+        <strong className="text-[#adbc3a] text-[11px]">Regras do Guardião</strong>
 
         <div className="p-2 bg-[#0b132b] rounded-lg border border-[#4a64b4]/40 flex items-start gap-2">
           <PixelSpriteIcon spriteKey="HEART_FULL" alt="Coração" className="w-6 h-6 shrink-0 mt-0.5" />
@@ -116,7 +116,7 @@ export const StoryModal: React.FC<StoryModalProps> = ({
             <PixelSpriteIcon spriteKey="ALMA" alt="Alma" className="w-6 h-6 shrink-0" />
             <div className="min-w-0">
               <strong className="text-[#e0394c] block">ALMA</strong>
-              <span>Patrulha e rola rápido ao se alinhar com Lolo.</span>
+              <span>Patrulha e rola rápido ao se alinhar com o Guardião.</span>
             </div>
           </div>
 
@@ -124,7 +124,7 @@ export const StoryModal: React.FC<StoryModalProps> = ({
             <PixelSpriteIcon spriteKey="ROCKY" alt="Rocky" className="w-6 h-6 shrink-0" />
             <div className="min-w-0">
               <strong className="text-[#ffbc75] block">ROCKY</strong>
-              <span>Inofensivo; empurra Lolo e bloqueia raios da Medusa.</span>
+              <span>Inofensivo; empurra o Guardião e bloqueia raios da Medusa.</span>
             </div>
           </div>
 

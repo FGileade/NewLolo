@@ -24,9 +24,8 @@ const RESTART_CONFIRM_MIN_MS = 400;
 const RESTART_CONFIRM_MAX_MS = 4000;
 const RESTART_CONFIRM_TEXT = 'Toque de novo para reiniciar';
 
-const HERO_OPTIONS: { id: HeroSkin; label: string; spriteKey: 'HERO_BLUE' | 'HERO_SLIME' | 'HERO_NINJA' }[] = [
-  { id: 'BLUE_HERO', label: 'Lolo Azul', spriteKey: 'HERO_BLUE' },
-  { id: 'BLUE_SLIME', label: 'Lolo Slime', spriteKey: 'HERO_SLIME' },
+const HERO_OPTIONS: { id: HeroSkin; label: string; spriteKey: 'HERO_BLUE' | 'HERO_NINJA' }[] = [
+  { id: 'BLUE_HERO', label: 'Guardião Azul', spriteKey: 'HERO_BLUE' },
   { id: 'GREEN_NINJA', label: 'Ninja', spriteKey: 'HERO_NINJA' }
 ];
 
@@ -94,8 +93,8 @@ export default function App() {
 
   const [heroSkin, setHeroSkin] = useState<HeroSkin>(() => {
     try {
-      const saved = localStorage.getItem(SKIN_STORAGE_KEY) as HeroSkin | null;
-      if (saved === 'BLUE_HERO' || saved === 'BLUE_SLIME' || saved === 'GREEN_NINJA') {
+      const saved = localStorage.getItem(SKIN_STORAGE_KEY);
+      if (saved === 'BLUE_HERO' || saved === 'GREEN_NINJA') {
         return saved;
       }
     } catch {
@@ -505,7 +504,7 @@ export default function App() {
                 <PixelSpriteIcon spriteKey="PRINCESS_LALA" alt="" className="lolo-title-hero" />
               </div>
             </div>
-            <h1 className="lolo-title-name">Adventures of Lolo</h1>
+            <h1 className="lolo-title-name">Guardiões do Castelo</h1>
             <div className="content">
               <div className="main-menu">
                 {titleMenuOpen ? (

@@ -1114,7 +1114,7 @@ const WORLD_5_TEMPLATES: BlueprintTemplate[] = [
   {
     namePrefix: 'O Trono do Rei Egger',
     subtitle: 'Desafio Final da Torre',
-    hint: 'O desafio supremo! Combine blocos, grama segura, Martelo (C/B) e magia para libertar a Princesa Lala!',
+    hint: 'O desafio supremo! Combine blocos, grama segura, Martelo (C/B) e magia para libertar a Princesa!',
     specialPower: { type: 'HAMMER', heartsNeeded: 3 },
     ascii: [
       '...........',
@@ -1184,7 +1184,7 @@ function buildWorldRooms(
 
     const isGrandFinale = world === 5 && roomNumber === 10;
     const roomName = isGrandFinale
-      ? 'O Resgate Final da Princesa Lala'
+      ? 'O Resgate Final da Princesa'
       : isSecondTier
       ? `${tpl.namePrefix} II`
       : tpl.namePrefix;
