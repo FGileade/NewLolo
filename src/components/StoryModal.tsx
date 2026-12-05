@@ -7,7 +7,7 @@ import React from 'react';
 import { PixelSpriteIcon } from './PixelSpriteIcon';
 
 interface StoryModalProps {
-  onClose: () => void;
+  onClose?: () => void;
   backLabel?: string;
 }
 
@@ -22,9 +22,11 @@ export const StoryModal: React.FC<StoryModalProps> = ({
         <h2>História e manual</h2>
       </div>
 
-      <button type="button" onClick={onClose} className="gba-panel-primary w-full">
-        {backLabel}
-      </button>
+      {onClose && (
+        <button type="button" onClick={onClose} className="gba-panel-primary w-full">
+          {backLabel}
+        </button>
+      )}
 
       {/* Story Intro */}
       <div className="p-2 bg-[#0b132b] border border-[#4a64b4]/50 rounded-lg flex flex-col gap-1 text-[11px] text-[#dce7ff] leading-snug">
@@ -138,9 +140,11 @@ export const StoryModal: React.FC<StoryModalProps> = ({
         </div>
       </div>
 
-      <button type="button" onClick={onClose} className="w-full">
-        {backLabel}
-      </button>
+      {onClose && (
+        <button type="button" onClick={onClose} className="w-full">
+          {backLabel}
+        </button>
+      )}
     </div>
   );
 };

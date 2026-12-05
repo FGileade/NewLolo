@@ -1,20 +1,37 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { Gamepad2 } from 'lucide-react';
 import type { Direction, GameScreen } from '../game/types';
 import './console-reference.css';
 import './console-shell.css';
+import './pausa.css';
 
-export type ConsolePanel = 'settings' | 'start' | 'levels' | 'manual';
-export const settingsTabs = ['Jogo', 'Personagem', 'Áudio', 'Console'] as const;
-export type SettingsTab = typeof settingsTabs[number];
+/* PAUSA no padrão oficial Gileade GB: abas Mochila / Configurações / Jornada. */
+export type PauseTab = 'mochila' | 'config' | 'jornada';
+export const pauseTabs: { id: PauseTab; label: string }[] = [
+  { id: 'mochila', label: 'Mochila' },
+  { id: 'config', label: 'Configurações' },
+  { id: 'jornada', label: 'Jornada' },
+];
+export const configTabs = ['Jogo', 'Personagem', 'Áudio', 'Console'] as const;
+export type ConfigTab = typeof configTabs[number];
+export const journeyTabs = ['Partida', 'Fases', 'Guia'] as const;
+export type JourneyTab = typeof journeyTabs[number];
+export interface ConsolePanel {
+  tab: PauseTab;
+  config: ConfigTab;
+  jornada: JourneyTab;
+}
+export const DEFAULT_PANEL: ConsolePanel = { tab: 'jornada', config: 'Jogo', jornada: 'Partida' };
+
 type Theme = 'mario' | 'blue' | 'zelda' | 'metroid';
 
 const THEME_STORAGE_KEY = 'NEW_LOLO_CONSOLE_THEME';
 const DEFAULT_THEME: Theme = 'mario';
-const themes: { id: Theme; label: string }[] = [
-  { id: 'mario', label: 'Vermelho' },
-  { id: 'blue', label: 'Azul' },
-  { id: 'zelda', label: 'Verde' },
-  { id: 'metroid', label: 'Roxo' },
+const themes: { id: Theme; label: string; swatch: string }[] = [
+  { id: 'mario', label: 'Vermelho', swatch: '#d9473f' },
+  { id: 'blue', label: 'Azul', swatch: '#405fb0' },
+  { id: 'zelda', label: 'Verde', swatch: '#5ca866' },
+  { id: 'metroid', label: 'Roxo', swatch: '#75409a' },
 ];
 const directions = [
   ['UP', 'u', '▲', 'Cima'],
@@ -22,6 +39,13 @@ const directions = [
   ['RIGHT', 'r', '▶', 'Direita'],
   ['DOWN', 'd', '▼', 'Baixo'],
 ] as const;
+const ITEM_SELECTOR = 'button:not(:disabled, [data-console-shortcut])';
+
+function subTabsOf(tab: PauseTab): readonly string[] {
+  if (tab === 'config') return configTabs;
+  if (tab === 'jornada') return journeyTabs;
+  return [];
+}
 
 interface ConsoleShellProps {
   children: ReactNode;
@@ -29,10 +53,8 @@ interface ConsoleShellProps {
   screen: GameScreen;
   titleMenuOpen: boolean;
   activePanel: ConsolePanel | null;
-  panelDepth: number;
-  panelContent: ReactNode | ((tab: SettingsTab) => ReactNode);
-  panelLabel?: string;
-  settingsSummary: ReactNode;
+  panelContent: (panel: ConsolePanel) => ReactNode;
+  pauseHero: ReactNode;
   hint: string;
   notice?: string | null;
   bLabel: string;
@@ -41,6 +63,7 @@ interface ConsoleShellProps {
   onB: () => void;
   onUndo: () => void;
   onRestart: () => void;
+  onPanelChange: (next: ConsolePanel) => void;
   onToggleMenu: (origin?: HTMLButtonElement) => void;
   onToggleStart: (origin?: HTMLButtonElement) => void;
   onBackPanel: () => void;
@@ -48,22 +71,19 @@ interface ConsoleShellProps {
 }
 
 export function ConsoleShell({
-  children, status, screen, titleMenuOpen, activePanel, panelDepth, panelContent, panelLabel, settingsSummary,
+  children, status, screen, titleMenuOpen, activePanel, panelContent, pauseHero,
   hint, notice, bLabel, onMove, onA, onB, onUndo, onRestart,
-  onToggleMenu, onToggleStart, onBackPanel, onToggleMuteShortcut,
+  onPanelChange, onToggleMenu, onToggleStart, onBackPanel, onToggleMuteShortcut,
 }: ConsoleShellProps) {
   const shell = useRef<HTMLElement>(null);
   const displayEl = useRef<HTMLDivElement>(null);
   const panelEl = useRef<HTMLElement>(null);
+  const contentEl = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
-  const subReturnFocus = useRef<HTMLElement | null>(null);
   const activeItemRef = useRef<HTMLButtonElement | null>(null);
-  const prevPanelRef = useRef<ConsolePanel | null>(null);
-  const prevDepthRef = useRef<number>(0);
   const repeat = useRef<number | undefined>(undefined);
   const pointer = useRef<number | null>(null);
   const [showHint, setShowHint] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>('Jogo');
   const [fullscreenFallback, setFullscreenFallback] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => {
     try {
@@ -78,6 +98,8 @@ export function ConsoleShell({
   boardInteractiveRef.current = boardInteractive;
   const activePanelRef = useRef(activePanel);
   activePanelRef.current = activePanel;
+  const currentSub = activePanel?.tab === 'config' ? activePanel.config : activePanel?.tab === 'jornada' ? activePanel.jornada : null;
+  const panelKey = activePanel ? `${activePanel.tab}:${currentSub ?? ''}` : '';
 
   function chooseTheme(next: Theme) {
     setTheme(next);
@@ -108,26 +130,49 @@ export function ConsoleShell({
   }
 
   function getInteractiveContainer(): HTMLElement | null {
-    return activePanelRef.current ? panelEl.current : displayEl.current;
+    return activePanelRef.current ? contentEl.current : displayEl.current;
   }
 
-  function changeSettingsTab(delta: number) {
-    const index = settingsTabs.indexOf(settingsTab);
-    selectSettingsTab(settingsTabs[(index + delta + settingsTabs.length) % settingsTabs.length]);
+  function changeTab(delta: number) {
+    const panel = activePanelRef.current;
+    if (!panel) return;
+    const index = pauseTabs.findIndex(({ id }) => id === panel.tab);
+    const next = pauseTabs[(index + delta + pauseTabs.length) % pauseTabs.length].id;
+    onPanelChange({ ...panel, tab: next });
   }
 
-  function selectSettingsTab(tab: SettingsTab) {
-    setSettingsTab(tab);
-    panelEl.current?.querySelector<HTMLButtonElement>(`[data-tab="${tab}"]`)?.focus({ preventScroll: true });
+  function selectTab(tab: PauseTab) {
+    const panel = activePanelRef.current;
+    if (panel) onPanelChange({ ...panel, tab });
+  }
+
+  function changeSubTab(delta: number) {
+    const panel = activePanelRef.current;
+    if (!panel) return;
+    if (panel.tab === 'config') {
+      const index = configTabs.indexOf(panel.config);
+      onPanelChange({ ...panel, config: configTabs[(index + delta + configTabs.length) % configTabs.length] });
+    } else if (panel.tab === 'jornada') {
+      const index = journeyTabs.indexOf(panel.jornada);
+      onPanelChange({ ...panel, jornada: journeyTabs[(index + delta + journeyTabs.length) % journeyTabs.length] });
+    }
+  }
+
+  function selectSubTab(sub: string) {
+    const panel = activePanelRef.current;
+    if (!panel) return;
+    if (panel.tab === 'config') onPanelChange({ ...panel, config: sub as ConfigTab });
+    if (panel.tab === 'jornada') onPanelChange({ ...panel, jornada: sub as JourneyTab });
   }
 
   function navigateDisplay(delta: number) {
-    if (activePanelRef.current === 'manual' && panelEl.current) {
+    const panel = activePanelRef.current;
+    if (panel?.tab === 'jornada' && panel.jornada === 'Guia' && panelEl.current) {
       panelEl.current.scrollBy({ top: delta * 72, behavior: 'smooth' });
       return;
     }
     const container = getInteractiveContainer();
-    const items = Array.from(container?.querySelectorAll<HTMLButtonElement>('button:not(:disabled, [data-console-shortcut])') ?? []);
+    const items = Array.from(container?.querySelectorAll<HTMLButtonElement>(ITEM_SELECTOR) ?? []);
     if (items.length === 0) return;
     const current =
       items.includes(document.activeElement as HTMLButtonElement)
@@ -144,7 +189,7 @@ export function ConsoleShell({
 
   function confirmDisplay() {
     const container = getInteractiveContainer();
-    const items = Array.from(container?.querySelectorAll<HTMLButtonElement>('button:not(:disabled, [data-console-shortcut])') ?? []);
+    const items = Array.from(container?.querySelectorAll<HTMLButtonElement>(ITEM_SELECTOR) ?? []);
     if (items.length === 0) return;
     const target =
       items.includes(document.activeElement as HTMLButtonElement)
@@ -171,67 +216,48 @@ export function ConsoleShell({
     setShowHint(false);
   }, [hint, screen]);
 
-  // Focus management across panel open / submenu push / submenu pop / close
+  // Foco: ao abrir a PAUSA e a cada troca de aba ou sub-aba vai para o primeiro item.
+  const wasOpenRef = useRef(false);
   useEffect(() => {
-    const prevPanel = prevPanelRef.current;
-    const prevDepth = prevDepthRef.current;
-    prevPanelRef.current = activePanel;
-    prevDepthRef.current = panelDepth;
-
     if (activePanel) {
       stopDirection();
-      if (prevPanel === null) {
+      if (!wasOpenRef.current) {
+        wasOpenRef.current = true;
         if (!returnFocus.current && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
           returnFocus.current = document.activeElement;
         }
-        const first = panelEl.current?.querySelector<HTMLButtonElement>('button:not(:disabled, [data-console-shortcut])') ?? null;
-        activeItemRef.current = first;
-        first?.focus({ preventScroll: true });
-      } else if (panelDepth > prevDepth) {
-        subReturnFocus.current = activeItemRef.current;
-        const first = panelEl.current?.querySelector<HTMLButtonElement>('button:not(:disabled, [data-console-shortcut])') ?? null;
-        activeItemRef.current = first;
-        first?.focus({ preventScroll: true });
-      } else if (panelDepth < prevDepth) {
-        const sub = subReturnFocus.current;
-        if (sub && sub.isConnected && panelEl.current?.contains(sub) && !(sub as HTMLButtonElement).disabled) {
-          activeItemRef.current = sub as HTMLButtonElement;
-          sub.focus({ preventScroll: true });
-        } else {
-          const first = panelEl.current?.querySelector<HTMLButtonElement>('button:not(:disabled, [data-console-shortcut])') ?? null;
-          activeItemRef.current = first;
-          first?.focus({ preventScroll: true });
-        }
-        subReturnFocus.current = null;
-      } else if (prevPanel !== activePanel) {
-        const first = panelEl.current?.querySelector<HTMLButtonElement>('button:not(:disabled, [data-console-shortcut])') ?? null;
-        activeItemRef.current = first;
-        first?.focus({ preventScroll: true });
       }
+      panelEl.current?.scrollTo({ top: 0 });
+      const first = contentEl.current?.querySelector<HTMLButtonElement>(ITEM_SELECTOR)
+        ?? panelEl.current?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')
+        ?? null;
+      activeItemRef.current = first;
+      first?.focus({ preventScroll: true });
       return;
     }
-
-    if (prevPanel !== null) {
-      subReturnFocus.current = null;
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false;
       const target = returnFocus.current;
       returnFocus.current = null;
       if (target && target.isConnected && !(target as HTMLButtonElement).disabled) {
         target.focus({ preventScroll: true });
       } else if (screen !== 'PLAYING') {
-        const first = displayEl.current?.querySelector<HTMLButtonElement>('button:not(:disabled, [data-console-shortcut])') ?? null;
+        const first = displayEl.current?.querySelector<HTMLButtonElement>(ITEM_SELECTOR) ?? null;
         activeItemRef.current = first;
         first?.focus({ preventScroll: true });
       }
     }
-  }, [activePanel, panelDepth, screen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panelKey, screen]);
 
   // Auto-focus first button on non-playing screens when no panel is open
   useEffect(() => {
     if (activePanel || screen === 'PLAYING' || screen === 'PAUSED') return;
-    const first = displayEl.current?.querySelector<HTMLButtonElement>('button:not(:disabled, [data-console-shortcut])') ?? null;
+    const first = displayEl.current?.querySelector<HTMLButtonElement>(ITEM_SELECTOR) ?? null;
     activeItemRef.current = first;
     first?.focus({ preventScroll: true });
-  }, [screen, activePanel, titleMenuOpen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen, hasPanel, titleMenuOpen]);
 
   async function toggleFullscreen() {
     if (fullscreenFallback) {
@@ -244,23 +270,36 @@ export function ConsoleShell({
     }
   }
 
-  // Keyboard routing when a panel is open or on Title / Game Over / Ending
+  // Teclado com a PAUSA aberta ou nas telas de título, fim de jogo e vitória
   const keyActionRef = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     keyActionRef.current = (event: KeyboardEvent) => {
       if (boardInteractiveRef.current) return;
       const key = event.key.toLowerCase();
       const isInteractiveTarget = event.target instanceof HTMLElement && Boolean(event.target.closest('button, a, input, select'));
+      const panel = activePanelRef.current;
 
-      if (activePanelRef.current === 'settings' && (key === 'l' || key === 'r')) {
-        event.preventDefault();
-        if (!event.repeat) changeSettingsTab(key === 'l' ? -1 : 1);
-        return;
-      }
-      if ((key === 'arrowleft' || key === 'arrowright') && event.target instanceof HTMLElement && event.target.matches('[role="tab"]')) {
-        event.preventDefault();
-        changeSettingsTab(key === 'arrowleft' ? -1 : 1);
-        return;
+      if (panel) {
+        if (key === 'l' || key === 'q' || key === 'r' || key === 'e') {
+          event.preventDefault();
+          if (!event.repeat) changeTab(key === 'l' || key === 'q' ? -1 : 1);
+          return;
+        }
+        if (key === 'arrowleft' || key === 'arrowright' || key === 'a' || key === 'd') {
+          event.preventDefault();
+          changeSubTab(key === 'arrowleft' || key === 'a' ? -1 : 1);
+          return;
+        }
+        if (key === 'c') {
+          event.preventDefault();
+          if (!event.repeat) selectTab('mochila');
+          return;
+        }
+        if (key === 'p' && panel.tab === 'jornada') {
+          event.preventDefault();
+          if (!event.repeat) onBackPanel();
+          return;
+        }
       }
       if (key === 'arrowup' || key === 'arrowleft' || key === 'w' || key === 'a') {
         event.preventDefault();
@@ -284,12 +323,7 @@ export function ConsoleShell({
         return;
       }
       if (key === 'escape' || key === 'backspace' || key === 'x' || key === 'b') {
-        if (!activePanelRef.current && !(screen === 'TITLE' && titleMenuOpen)) return;
-        event.preventDefault();
-        if (!event.repeat) onBackPanel();
-        return;
-      }
-      if (key === 'p' && activePanelRef.current === 'start') {
+        if (!panel && !(screen === 'TITLE' && titleMenuOpen)) return;
         event.preventDefault();
         if (!event.repeat) onBackPanel();
         return;
@@ -306,7 +340,7 @@ export function ConsoleShell({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Gamepad routing
+  // Controle físico
   const gamepadAction = useRef<(key: string) => void>(() => {});
   useEffect(() => {
     gamepadAction.current = (key) => {
@@ -319,9 +353,10 @@ export function ConsoleShell({
         return;
       }
       if (!boardInteractiveRef.current) {
-        if (activePanelRef.current === 'settings' && (key === 'L' || key === 'R')) {
-          changeSettingsTab(key === 'L' ? -1 : 1);
-          return;
+        if (activePanelRef.current) {
+          if (key === 'L' || key === 'R') { changeTab(key === 'L' ? -1 : 1); return; }
+          if (key === 'LEFT' || key === 'RIGHT') { changeSubTab(key === 'LEFT' ? -1 : 1); return; }
+          if (key === 'SELECT') { selectTab('mochila'); return; }
         }
         if (key === 'UP' || key === 'LEFT') navigateDisplay(-1);
         if (key === 'DOWN' || key === 'RIGHT') navigateDisplay(1);
@@ -385,6 +420,9 @@ export function ConsoleShell({
     return () => cancelAnimationFrame(frame);
   }, []);
 
+  const subTabs = activePanel ? subTabsOf(activePanel.tab) : [];
+  const pauseTitle = activePanel?.tab === 'config' ? 'Configurações' : 'Pausa';
+
   return (
     <section
       ref={shell}
@@ -395,21 +433,21 @@ export function ConsoleShell({
     >
       <div data-area="l">
         <button type="button" className="gba-ombro" aria-label="L: desfazer ou aba anterior" onClick={() => {
-          if (activePanel === 'settings') changeSettingsTab(-1);
+          if (hasPanel) changeTab(-1);
           else if (boardInteractive) onUndo();
         }}>L</button>
       </div>
       <div data-area="r">
         <button type="button" className="gba-ombro" aria-label="R: reiniciar sala ou próxima aba" onClick={() => {
-          if (activePanel === 'settings') changeSettingsTab(1);
+          if (hasPanel) changeTab(1);
           else if (boardInteractive) onRestart();
         }}>R</button>
       </div>
       <div className="gba-peq gba-gear">
-        <button id="j-gear" type="button" aria-label="Abrir configurações" aria-expanded={activePanel === 'settings'} onClick={event => {
+        <button id="j-gear" type="button" aria-label="Abrir configurações" aria-expanded={activePanel?.tab === 'config'} onClick={event => {
           if (!hasPanel) returnFocus.current = event.currentTarget;
           onToggleMenu(event.currentTarget);
-        }}><span className="gba-config-mark" aria-hidden="true"><i className="gba-logo-img" /></span></button>
+        }}><Gamepad2 className="gba-gear-icon" size={22} strokeWidth={2.2} aria-hidden="true" /></button>
       </div>
       <div data-area="screen">
         <div className="gba-tela">
@@ -430,46 +468,66 @@ export function ConsoleShell({
         </div>
       </div>
       {activePanel && (
-            <section
-              ref={panelEl}
-              id="j-painel"
-              className="gba-menu gba-display-panel"
-              role="dialog"
-              aria-label={panelLabel ?? 'Menu do console'}
-              onFocusCapture={(event) => {
-                if (event.target instanceof HTMLButtonElement && !event.target.hasAttribute('data-console-shortcut')) {
-                  activeItemRef.current = event.target;
-                }
-              }}
-            >
-              <header className="console-menu-header">
-                <h2>{panelLabel ?? 'Menu do console'}</h2>
-                <button type="button" data-console-shortcut aria-label="Voltar" onClick={onBackPanel}>×</button>
-              </header>
-              {activePanel === 'settings' && settingsSummary}
-              {activePanel === 'settings' && <div className="gba-menu-tabs" role="tablist" aria-label="Configurações">
-                {settingsTabs.map(tab => (
-                  <button type="button" role="tab" key={tab} id={`tab-${tab}`} data-tab={tab} aria-selected={settingsTab === tab}
-                    aria-controls="lolo-settings-panel" onClick={() => selectSettingsTab(tab)}>{tab}</button>
+        <section
+          ref={panelEl}
+          id="lolo-pausa"
+          className="lolo-pausa"
+          role="dialog"
+          aria-modal="true"
+          aria-label={pauseTitle}
+          onFocusCapture={(event) => {
+            if (event.target instanceof HTMLButtonElement && contentEl.current?.contains(event.target)) {
+              activeItemRef.current = event.target;
+            }
+          }}
+        >
+          <header className="pausa-header">
+            <h2>{pauseTitle}</h2>
+            <button type="button" className="pausa-close" data-console-shortcut aria-label="Fechar" onClick={onBackPanel}>✕</button>
+          </header>
+          <div className="pause-body">
+            <aside className="pause-hero">{pauseHero}</aside>
+            <div className="pause-main">
+              <div className="pausa-tabs" role="tablist" aria-label="Menu">
+                {pauseTabs.map(({ id, label }) => (
+                  <button type="button" role="tab" key={id} id={`pausa-tab-${id}`} data-console-shortcut
+                    aria-selected={activePanel.tab === id} aria-controls="lolo-pausa-panel"
+                    onClick={() => selectTab(id)}>{label}</button>
                 ))}
-              </div>}
-              <div className="gba-menu-panel" id={activePanel === 'settings' ? 'lolo-settings-panel' : undefined}
-                role={activePanel === 'settings' ? 'tabpanel' : undefined}
-                aria-labelledby={activePanel === 'settings' ? `tab-${settingsTab}` : undefined}>
-                {typeof panelContent === 'function' ? panelContent(settingsTab) : panelContent}
-                {activePanel === 'settings' && settingsTab === 'Console' && <>
-                  <h3>Cor do console</h3>
-                  {themes.map(({ id, label }) => (
-                    <button type="button" key={id} aria-pressed={theme === id} onClick={() => chooseTheme(id)}>{label}</button>
+              </div>
+              {subTabs.length > 0 && (
+                <div className="pausa-subtabs" role="tablist" aria-label={activePanel.tab === 'config' ? 'Configurações' : 'Jornada'}>
+                  {subTabs.map(sub => (
+                    <button type="button" role="tab" key={sub} data-console-shortcut aria-selected={currentSub === sub}
+                      aria-controls="lolo-pausa-panel" onClick={() => selectSubTab(sub)}>{sub}</button>
                   ))}
-                  <button type="button" onClick={toggleFullscreen}>Alternar tela cheia</button>
+                </div>
+              )}
+              <div ref={contentEl} className="pausa-panel" id="lolo-pausa-panel" role="tabpanel"
+                aria-labelledby={`pausa-tab-${activePanel.tab}`}>
+                {panelContent(activePanel)}
+                {activePanel.tab === 'config' && activePanel.config === 'Console' && <>
+                  <h3 className="pause-section">Cor do console</h3>
+                  {themes.map(({ id, label, swatch }) => (
+                    <button type="button" key={id} className="pause-item pause-theme" aria-pressed={theme === id} onClick={() => chooseTheme(id)}>
+                      <span className="theme-swatch" style={{ background: swatch }} aria-hidden="true" />{label}
+                    </button>
+                  ))}
+                  <button type="button" className="pause-item" onClick={toggleFullscreen}>
+                    Tela cheia<small>Liga ou desliga</small>
+                  </button>
                 </>}
               </div>
-              <footer className="lolo-menu-hints">
-                <button type="button" data-console-shortcut onClick={confirmDisplay}><kbd>A</kbd> Confirmar</button>
-                <button type="button" data-console-shortcut onClick={onBackPanel}><kbd>B</kbd> Voltar</button>
-              </footer>
-            </section>
+            </div>
+          </div>
+          <footer className="pausa-footer">
+            <div className="pausa-hints">
+              <button type="button" data-console-shortcut onClick={confirmDisplay}><kbd>A</kbd> Confirmar</button>
+              <button type="button" data-console-shortcut onClick={onBackPanel}><kbd>B</kbd> Voltar</button>
+            </div>
+            <p className="pausa-signature">Developed by <a href="https://gileadehub.com.br" target="_blank" rel="noopener noreferrer">Gileade HUB</a></p>
+          </footer>
+        </section>
       )}
       <a data-area="logo" className="gba-logo" href="./" aria-label="Ir para o início"><span className="gba-logo-img" /></a>
       <div data-area="dpad">
@@ -492,6 +550,8 @@ export function ConsoleShell({
               onClick={event => {
                 if (boardInteractive) {
                   if (event.detail === 0) onMove(direction);
+                } else if (hasPanel && (direction === 'LEFT' || direction === 'RIGHT')) {
+                  changeSubTab(direction === 'LEFT' ? -1 : 1);
                 } else {
                   navigateDisplay(direction === 'UP' || direction === 'LEFT' ? -1 : 1);
                 }
@@ -540,17 +600,20 @@ export function ConsoleShell({
           <button
             type="button"
             id="j-select"
-            aria-label="Select: dica da sala"
+            aria-label={hasPanel ? 'Select: abrir a mochila' : 'Select: dica da sala'}
             aria-expanded={showHint && boardInteractive}
-            disabled={!boardInteractive}
-            onClick={() => setShowHint(value => !value)}
+            disabled={!boardInteractive && !hasPanel}
+            onClick={() => {
+              if (hasPanel) selectTab('mochila');
+              else setShowHint(value => !value);
+            }}
           ><i className="gba-control-icon gba-control-icon--view" aria-hidden="true" /></button>
         </div>
         <div className="gba-peq">
           <button
             type="button"
             id="j-start"
-            aria-label="Start: abrir menu"
+            aria-label="Start: abrir ou fechar a pausa"
             aria-expanded={hasPanel}
             onClick={event => {
               if (!hasPanel) returnFocus.current = event.currentTarget;

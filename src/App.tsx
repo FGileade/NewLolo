@@ -10,7 +10,8 @@ import { LEVELS } from './game/levels';
 import { GameCanvas } from './components/GameCanvas';
 import { DioramaCanvas } from './components/DioramaCanvas';
 import type { GraphicsMode } from './components/NESHud';
-import { ConsoleShell, type ConsolePanel, type SettingsTab } from './components/ConsoleShell';
+import { ConsoleShell, DEFAULT_PANEL, type ConsolePanel, type PauseTab } from './components/ConsoleShell';
+import type { SpecialPowerType } from './game/types';
 import { sound } from './game/sound';
 import { LevelSelectModal } from './components/LevelSelectModal';
 import { StoryModal } from './components/StoryModal';
@@ -29,8 +30,15 @@ const HERO_OPTIONS: { id: HeroSkin; label: string; spriteKey: 'HERO_BLUE' | 'HER
   { id: 'GREEN_NINJA', label: 'Ninja', spriteKey: 'HERO_NINJA' }
 ];
 
+const POWER_LABEL: Record<SpecialPowerType, string> = {
+  HAMMER: 'Martelo',
+  BRIDGE: 'Ponte',
+  ARROW_ROTATE: 'Girar seta',
+};
+
 export default function App() {
-  const [panelStack, setPanelStack] = useState<ConsolePanel[]>([]);
+  const [activePanel, setActivePanel] = useState<ConsolePanel | null>(null);
+  const [restartArmed, setRestartArmed] = useState(false);
   const [titleMenuOpen, setTitleMenuOpen] = useState(false);
   const [muted, setMuted] = useState(sound.getIsMuted());
   const [restartConfirmVisible, setRestartConfirmVisible] = useState(false);
@@ -39,15 +47,13 @@ export default function App() {
   const restartConfirmTimerRef = useRef<number | null>(null);
   const requestRestartRoomRef = useRef<() => void>(() => {});
 
-  const activePanel: ConsolePanel | null = panelStack.length > 0 ? panelStack[panelStack.length - 1] : null;
-
   const handleToggleMute = useCallback(() => {
     setMuted(sound.toggleMute());
   }, []);
 
   const pauseFromKeyboard = useCallback(() => {
     wasPlayingRef.current = true;
-    setPanelStack(['start']);
+    setActivePanel(DEFAULT_PANEL);
     setScreenRef.current('PAUSED');
   }, []);
 
@@ -123,13 +129,18 @@ export default function App() {
   useEffect(() => {
     if (screen === 'GAME_OVER' || screen === 'ALL_CLEAR') {
       wasPlayingRef.current = false;
-      setPanelStack([]);
+      setActivePanel(null);
     }
   }, [screen]);
 
+  // A confirmação de "Reiniciar sala" na PAUSA vale só enquanto a aba Partida está aberta.
+  useEffect(() => {
+    setRestartArmed(false);
+  }, [activePanel?.tab, activePanel?.jornada]);
+
   useEffect(() => {
     clearRestartConfirm();
-  }, [currentLevel.id, screen, activePanel, player.isDead, player.isVictory, clearRestartConfirm]);
+  }, [currentLevel.id, screen, activePanel === null, player.isDead, player.isVictory, clearRestartConfirm]);
 
   useEffect(() => clearRestartConfirm, [clearRestartConfirm]);
 
@@ -175,7 +186,7 @@ export default function App() {
   const inMatch = screen === 'PLAYING' || screen === 'PAUSED';
 
   const closeAllPanels = useCallback((resumeIfPaused = true) => {
-    setPanelStack([]);
+    setActivePanel(null);
     if (resumeIfPaused && (wasPlayingRef.current || screen === 'PAUSED')) {
       wasPlayingRef.current = false;
       setScreen('PLAYING');
@@ -184,43 +195,32 @@ export default function App() {
     }
   }, [screen, setScreen]);
 
-  const openRootPanel = useCallback((next: ConsolePanel) => {
+  const openPause = useCallback((tab: PauseTab) => {
     if (screen === 'PLAYING') {
       wasPlayingRef.current = true;
       setScreen('PAUSED');
     } else if (screen === 'PAUSED') {
       wasPlayingRef.current = true;
     }
-    setPanelStack([next]);
-  }, [screen, setScreen]);
-
-  const pushPanel = useCallback((next: ConsolePanel) => {
-    if (screen === 'PLAYING') {
-      wasPlayingRef.current = true;
-      setScreen('PAUSED');
-    }
-    setPanelStack(prev => [...prev, next]);
+    setActivePanel(prev => ({ ...(prev ?? DEFAULT_PANEL), tab }));
   }, [screen, setScreen]);
 
   const handleBackPanel = useCallback(() => {
-    if (panelStack.length === 0) {
+    if (!activePanel) {
       setTitleMenuOpen(false);
       return;
     }
-    if (panelStack.length === 1) {
-      closeAllPanels(true);
-      return;
-    }
-    setPanelStack(prev => prev.slice(0, -1));
-  }, [panelStack.length, closeAllPanels]);
+    closeAllPanels(true);
+  }, [activePanel, closeAllPanels]);
 
+  // Botão central: Configurações. Start / ☰: Jornada › Partida.
   const handleToggleMenu = useCallback(() => {
-    if (panelStack[0] === 'settings') {
+    if (activePanel?.tab === 'config') {
       closeAllPanels(true);
     } else {
-      openRootPanel('settings');
+      openPause('config');
     }
-  }, [panelStack, closeAllPanels, openRootPanel]);
+  }, [activePanel, closeAllPanels, openPause]);
 
   const handleToggleStart = useCallback(() => {
     if (screen === 'TITLE' && !titleMenuOpen && !activePanel) {
@@ -228,9 +228,10 @@ export default function App() {
     } else if (activePanel) {
       closeAllPanels(true);
     } else {
-      openRootPanel('settings');
+      setActivePanel(DEFAULT_PANEL);
+      openPause('jornada');
     }
-  }, [activePanel, screen, titleMenuOpen, closeAllPanels, openRootPanel]);
+  }, [activePanel, screen, titleMenuOpen, closeAllPanels, openPause]);
 
   const handleSelectHeroSkin = (skin: HeroSkin) => {
     sound.playSelect();
@@ -306,132 +307,122 @@ export default function App() {
     </>
   ) : null;
 
-  const panelLabel =
-    activePanel === 'settings'
-      ? 'Configurações'
-      : activePanel === 'levels'
-      ? 'Seleção de salas'
-      : activePanel === 'manual'
-      ? 'História e manual'
-      : inMatch
-      ? 'Partida pausada'
-      : 'Menu Start';
+  const heroLabel = HERO_OPTIONS.find(option => option.id === heroSkin)?.label ?? 'Guardião';
+  const emeraldCount = currentLevel.emeralds.length;
+  const powerLabel = player.powerType ? POWER_LABEL[player.powerType] : null;
+  const powerState = !player.powerType
+    ? 'Sem poder nesta sala'
+    : player.powerUsed
+    ? 'Já usado'
+    : player.powerAvailable
+    ? 'Pronto: aperte B'
+    : `Libera com ${player.powerHeartsNeeded} corações`;
+  const item = (label: string, onClick: () => void, sub?: string, variant?: 'primary' | 'save' | 'quit', pressed?: boolean) => (
+    <button type="button" className={`pause-item${variant ? ` pause-item--${variant}` : ''}`} aria-pressed={pressed} onClick={onClick}>
+      {label}{sub && <small>{sub}</small>}
+    </button>
+  );
 
-  const panelContent =
-    activePanel === 'settings' ? (tab: SettingsTab) => {
-      if (tab === 'Áudio') {
-        return <button type="button" aria-pressed={!muted} onClick={handleToggleMute}>
-          Áudio: {muted ? 'Desligado' : 'Ligado'}
-        </button>;
-      }
-      if (tab === 'Personagem') {
+  const pauseHero = (
+    <>
+      <div className="pause-portrait">
+        <PixelSpriteIcon spriteKey={spriteAtlas.getHeroSpriteKey(heroSkin)} alt="" className="pause-portrait-img" />
+      </div>
+      <div className="pause-info">
+        <strong>{heroLabel}</strong>
+        <dl>
+          <dt>Vidas</dt>
+          <dd className="pause-hp">{'♥'.repeat(Math.min(player.lives, 5))}{player.lives > 5 ? ` ${player.lives}` : ''}</dd>
+          <dt>Esmeraldas</dt>
+          <dd className="pause-gold">{inMatch ? emeraldCount : '–'}</dd>
+          <dt>Pontos</dt>
+          <dd className="pause-gold">{player.score}</dd>
+        </dl>
+        {inMatch && powerLabel && (
+          <ul className="pause-tags" aria-label="Poderes">
+            <li>{powerLabel}{player.powerUsed ? ' (usado)' : player.powerAvailable ? ' (pronto)' : ''}</li>
+          </ul>
+        )}
+      </div>
+    </>
+  );
+
+  const partidaContent = inMatch ? (
+    <>
+      <div className="pause-game">
+        <div>
+          <strong>Guardiões do Castelo</strong>
+          <span>M{currentLevel.world}-{currentLevel.roomNumber} · {currentLevel.name}</span>
+        </div>
+        <span className="pause-game-hp" aria-label={`${remainingHearts} corações restantes`}>{remainingHearts} ♥</span>
+      </div>
+      {item('Continuar partida', () => closeAllPanels(true), undefined, 'primary')}
+      {item('Desfazer', () => { closeAllPanels(true); undo(); }, 'Volta o último passo')}
+      {item(restartArmed ? RESTART_CONFIRM_TEXT : 'Reiniciar sala', () => {
+        if (restartArmed) handleRestartRoom();
+        else setRestartArmed(true);
+      }, restartArmed ? 'A sala volta ao começo' : 'Pede confirmação')}
+      {item('Sair para o título', handleGoHome, 'As salas liberadas ficam guardadas', 'quit')}
+    </>
+  ) : screen === 'GAME_OVER' ? (
+    <>
+      {item('Continuar', handleContinueGame, '5 vidas', 'primary')}
+      {item('Sair para o título', handleGoHome, undefined, 'quit')}
+    </>
+  ) : screen === 'ALL_CLEAR' ? (
+    <>
+      {item('Novo jogo', handleStartNewGame, undefined, 'primary')}
+      {item('Sair para o título', handleGoHome, undefined, 'quit')}
+    </>
+  ) : (
+    <>
+      {item('Novo jogo', handleStartNewGame, undefined, 'primary')}
+      {hasProgress && item('Continuar', handleContinueGame, `M${continueRoom.world}-${continueRoom.roomNumber}`)}
+    </>
+  );
+
+  const panelContent = (panel: ConsolePanel) => {
+    if (panel.tab === 'mochila') {
+      if (!inMatch) return <p className="pause-note">Comece uma partida para ver a mochila.</p>;
+      return (
+        <>
+          <h3 className="pause-section pause-section--plain">Mochila</h3>
+          <div className="bag-list">
+            <div className="bag-slot"><strong>{player.shots}</strong>Tiros mágicos</div>
+            <div className="bag-slot"><strong>{remainingHearts}</strong>Corações a pegar</div>
+            <div className="bag-slot"><strong>{emeraldCount}</strong>Esmeraldas na sala</div>
+          </div>
+          <h3 className="pause-section">Poder da sala</h3>
+          <dl className="pause-dl">
+            <dt>{powerLabel ?? 'Nenhum'}</dt>
+            <dd>{powerState}</dd>
+          </dl>
+        </>
+      );
+    }
+    if (panel.tab === 'config') {
+      if (panel.config === 'Áudio') return item('Som', handleToggleMute, muted ? 'Desligado' : 'Ligado', undefined, !muted);
+      if (panel.config === 'Personagem') {
         return HERO_OPTIONS.map(option => (
           <button type="button" key={option.id} aria-pressed={heroSkin === option.id}
-            onClick={() => handleSelectHeroSkin(option.id)} className="gba-panel-hero-btn">
+            onClick={() => handleSelectHeroSkin(option.id)} className="pause-item pause-theme">
             <PixelSpriteIcon spriteKey={option.spriteKey} alt="" className="w-8 h-8" />
             {option.label}
           </button>
         ));
       }
-      if (tab === 'Console') return null;
+      if (panel.config === 'Console') return null;
       return <>
-        {inMatch && <button type="button" onClick={() => closeAllPanels(true)}>Retomar partida</button>}
-        <button type="button" onClick={handleToggleGraphicsMode}>
-          Modo: {graphicsMode === '3D_ALBW' ? '3D Diorama' : '2D GBA'}
-        </button>
-        {graphicsMode === '2D_GBA' && (
-          <button type="button" aria-pressed={crtEnabled} onClick={() => setCrtEnabled(value => !value)}>
-            Efeito CRT: {crtEnabled ? 'Ligado' : 'Desligado'}
-          </button>
-        )}
-        <button type="button" onClick={() => pushPanel('levels')}>Seleção de salas</button>
-        <button type="button" onClick={() => pushPanel('manual')}>História e manual</button>
-        {inMatch && <button type="button" onClick={() => pushPanel('start')}>Opções da partida</button>}
+        {item('Visual', handleToggleGraphicsMode, graphicsMode === '3D_ALBW' ? '3D Diorama' : '2D GBA')}
+        {graphicsMode === '2D_GBA' && item('Efeito CRT', () => setCrtEnabled(value => !value), crtEnabled ? 'Ligado' : 'Desligado', undefined, crtEnabled)}
       </>;
-    } : activePanel === 'start' ? (
-      <>
-        <div className="gba-display-panel-head">
-          <h2>{inMatch ? 'Partida pausada' : screen === 'GAME_OVER' ? 'Fim de jogo' : screen === 'ALL_CLEAR' ? 'Vitória' : 'Iniciar'}</h2>
-        </div>
-        <div className="gba-panel-list">
-          {inMatch ? (
-            <>
-              <button type="button" className="gba-panel-primary" onClick={() => closeAllPanels(true)}>
-                Retomar
-              </button>
-              <button type="button" onClick={handleRestartRoom}>
-                Reiniciar sala
-              </button>
-              <button type="button" onClick={() => pushPanel('levels')}>
-                Escolher sala ({unlockedCount}/{LEVELS.length})
-              </button>
-              <button type="button" onClick={handleGoHome}>
-                Voltar ao título
-              </button>
-            </>
-          ) : screen === 'GAME_OVER' ? (
-            <>
-              <button type="button" className="gba-panel-primary" onClick={handleContinueGame}>
-                Continuar (5 vidas)
-              </button>
-              <button type="button" onClick={() => pushPanel('levels')}>
-                Escolher sala ({unlockedCount}/{LEVELS.length})
-              </button>
-              <button type="button" onClick={handleGoHome}>
-                Voltar ao título
-              </button>
-              <button type="button" onClick={() => closeAllPanels(false)}>
-                Fechar
-              </button>
-            </>
-          ) : screen === 'ALL_CLEAR' ? (
-            <>
-              <button type="button" className="gba-panel-primary" onClick={handleStartNewGame}>
-                Novo jogo
-              </button>
-              <button type="button" onClick={() => pushPanel('levels')}>
-                Escolher sala ({unlockedCount}/{LEVELS.length})
-              </button>
-              <button type="button" onClick={handleGoHome}>
-                Voltar ao título
-              </button>
-              <button type="button" onClick={() => closeAllPanels(false)}>
-                Fechar
-              </button>
-            </>
-          ) : (
-            <>
-              <button type="button" className="gba-panel-primary" onClick={handleStartNewGame}>
-                Novo jogo
-              </button>
-              {hasProgress && (
-                <button type="button" onClick={handleContinueGame}>
-                  Continuar (M{continueRoom.world}-{continueRoom.roomNumber})
-                </button>
-              )}
-              <button type="button" onClick={() => pushPanel('levels')}>
-                Escolher sala ({unlockedCount}/{LEVELS.length})
-              </button>
-              <button type="button" onClick={() => closeAllPanels(false)}>
-                Fechar
-              </button>
-            </>
-          )}
-        </div>
-      </>
-    ) : activePanel === 'levels' ? (
-      <LevelSelectModal
-        unlockedLevel={unlockedLevel}
-        onSelectLevel={handleSelectLevel}
-        onClose={handleBackPanel}
-        backLabel={panelStack.length > 1 ? 'Voltar' : 'Fechar'}
-      />
-    ) : activePanel === 'manual' ? (
-      <StoryModal
-        onClose={handleBackPanel}
-        backLabel={panelStack.length > 1 ? 'Voltar' : 'Fechar'}
-      />
-    ) : null;
+    }
+    if (panel.jornada === 'Fases') {
+      return <LevelSelectModal unlockedLevel={unlockedLevel} onSelectLevel={handleSelectLevel} />;
+    }
+    if (panel.jornada === 'Guia') return <StoryModal />;
+    return partidaContent;
+  };
 
   return (
     <main className="lolo-console-page select-none">
@@ -439,19 +430,9 @@ export default function App() {
         screen={screen}
         titleMenuOpen={titleMenuOpen}
         activePanel={activePanel}
-        panelDepth={panelStack.length}
         panelContent={panelContent}
-        panelLabel={panelLabel}
-        settingsSummary={
-          <div className="lolo-settings-summary">
-            <PixelSpriteIcon spriteKey={spriteAtlas.getHeroSpriteKey(heroSkin)} alt="" className="lolo-settings-portrait" />
-            <div>
-              <strong>{HERO_OPTIONS.find(option => option.id === heroSkin)?.label}</strong>
-              <p>{inMatch ? `Mundo ${currentLevel.world} · Sala ${currentLevel.roomNumber}` : `${unlockedCount}/${LEVELS.length} salas liberadas`}</p>
-              {inMatch && <p>{player.lives} vidas · {player.score} pontos</p>}
-            </div>
-          </div>
-        }
+        pauseHero={pauseHero}
+        onPanelChange={setActivePanel}
         hint={currentLevel.hint}
         notice={restartConfirmVisible && !player.isDead && !player.isVictory ? RESTART_CONFIRM_TEXT : null}
         status={statusBar}
