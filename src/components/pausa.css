@@ -1,0 +1,589 @@
+/* ===== PAUSA no padrão oficial Gileade GB (A Última Jornada) ===== */
+#lolo-console .gba-gear-icon {
+  display: block;
+  color: var(--gamepad-marking);
+  filter: drop-shadow(0 1px 0 #233c20);
+  pointer-events: none;
+}
+
+.lolo-pausa {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  background: linear-gradient(160deg, #151d36f5, #070912fc 65%);
+  color: #e4e6ef;
+  font-family: var(--console-type);
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  padding:
+    max(12px, env(safe-area-inset-top))
+    max(16px, calc((100% - 860px) / 2))
+    max(10px, env(safe-area-inset-bottom));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: lolo-pause-in 0.22s ease-out;
+}
+
+.lolo-pausa > * {
+  flex-shrink: 0;
+}
+
+@keyframes lolo-pause-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A carcaça usa fonte pixel com !important em .gba button; a PAUSA usa a fonte do sistema. */
+#lolo-console .lolo-pausa :is(button, kbd) {
+  font-family: var(--console-type) !important;
+  touch-action: manipulation;
+}
+
+.pausa-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pausa-header h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--con-label);
+}
+
+.lolo-pausa .pausa-close {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  color: #fff;
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pause-body {
+  flex: 1 0 auto;
+  display: grid;
+  grid-template-columns: minmax(160px, 230px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.pause-hero {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-right: 20px;
+  border-right: 1px solid #ffffff26;
+}
+
+.pause-portrait {
+  width: min(194px, 100%);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 1px solid var(--con-label);
+  border-radius: 8px;
+  background: radial-gradient(ellipse at 50% 78%, #7ba8a53d 0%, #21384a45 44%, #0a1324b3 80%);
+  overflow: hidden;
+}
+
+.pause-portrait-img {
+  width: 70%;
+  height: 70%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.pause-info {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+
+.pause-info strong {
+  text-align: center;
+  font-size: 1.2rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+}
+
+.pause-info dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.pause-info dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 700;
+}
+
+.pause-hp {
+  color: #ff7380;
+  letter-spacing: 0.04em;
+}
+
+.pause-gold {
+  color: #ffd978;
+}
+
+.pause-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pause-tags li {
+  padding: 2px 8px;
+  border: 1px solid var(--con-label);
+  border-radius: 99px;
+  background: #ffffff14;
+  font-size: 0.74rem;
+}
+
+.pause-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  align-self: stretch;
+}
+
+/* Abas: sublinhado na ativa */
+.pausa-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr;
+  border-bottom: 1px solid #ffffff26;
+}
+
+.lolo-pausa .pausa-tabs button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 2px;
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  color: #c3c9da;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.lolo-pausa .pausa-tabs button[aria-selected="true"] {
+  color: #fff;
+  border-bottom-color: var(--con-label);
+}
+
+/* Sub-abas: borda lateral + sublinhado na ativa */
+.pausa-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.lolo-pausa .pausa-subtabs button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 5px 12px;
+  background: transparent;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  color: #c6d2e9;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lolo-pausa .pausa-subtabs button[aria-selected="true"] {
+  color: var(--con-label);
+  border-left-color: var(--con-label);
+  border-bottom-color: var(--con-label);
+  background: linear-gradient(90deg, #ffffff12, transparent);
+}
+
+.pausa-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+
+/* Lista de ações (barras laterais) */
+.lolo-pausa .pause-item {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px 8px 28px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #ffffff1f;
+  border-radius: 0;
+  color: #e4e6ef;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lolo-pausa .pause-item small {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: #c3c9da;
+}
+
+.lolo-pausa .pause-item--primary {
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.lolo-pausa .pause-item--save {
+  border-left: 4px solid #ffd978;
+}
+
+.lolo-pausa .pause-item--save small {
+  color: #ffd978;
+}
+
+.lolo-pausa .pause-item--quit {
+  margin-top: 10px;
+  border-left: 4px solid #ff7380;
+  color: #ff9da3;
+}
+
+.lolo-pausa .pause-item--quit small {
+  color: #ff9da3;
+}
+
+.lolo-pausa .pause-item[aria-pressed="true"] {
+  color: var(--con-label);
+}
+
+.lolo-pausa .pause-item[aria-pressed="true"]::after {
+  content: "✓" / "";
+  margin-inline-start: 10px;
+}
+
+.lolo-pausa .pause-theme {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.theme-swatch {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  border: 2px solid #ffffff80;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px #0008;
+}
+
+/* Fases e Guia: botões dos painéis antigos no estilo da PAUSA */
+.lolo-pausa .pausa-panel button:not(.pause-item) {
+  min-height: 44px;
+  padding: 6px 10px;
+  background: #ffffff0d;
+  border: 1px solid #ffffff2e;
+  border-radius: 6px;
+  color: #e6eeff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lolo-pausa .pausa-panel button:not(.pause-item):disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Foco por controle/teclado: barra e ▸ */
+.lolo-pausa .pausa-panel button:focus {
+  outline: none;
+  color: #fff;
+  box-shadow: inset 3px 0 0 var(--con-label);
+  background-image: linear-gradient(90deg, #ffffff38, #ffffff12 65%, transparent);
+}
+
+.lolo-pausa .pause-item:focus::before {
+  content: "▸" / "";
+  position: absolute;
+  inset-inline-start: 11px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--con-label);
+}
+
+.lolo-pausa :is(.pausa-tabs, .pausa-subtabs, .pausa-hints) button:focus-visible,
+.lolo-pausa .pausa-close:focus-visible,
+.lolo-pausa a:focus-visible {
+  outline: 2px solid var(--con-label);
+  outline-offset: -2px;
+}
+
+.pause-game {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0 12px;
+  border-bottom: 1px solid #ffffff26;
+}
+
+.pause-game strong {
+  display: block;
+  font-size: 1.5rem;
+  font-weight: 300;
+  letter-spacing: 0.04em;
+  color: #fff;
+}
+
+.pause-game span:not(.pause-game-hp) {
+  display: block;
+  font-size: 0.9rem;
+  color: #e6eeff;
+}
+
+.pause-game-hp {
+  color: #ff7380;
+  font-size: 1.1rem;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+
+.lolo-pausa .pause-section {
+  margin: 12px 0 4px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.lolo-pausa .pause-section--plain {
+  margin-top: 4px;
+}
+
+.pause-note {
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #e6eeff;
+}
+
+.pause-dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 14px;
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+}
+
+.pause-dl dt {
+  color: #c6d2e9;
+}
+
+.pause-dl dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 700;
+  color: #fff;
+}
+
+.bag-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+}
+
+.bag-slot {
+  display: grid;
+  gap: 2px;
+  min-height: 60px;
+  align-content: center;
+  padding: 8px 12px;
+  border: 1px solid #ffffff33;
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+.bag-slot strong {
+  font-size: 1.2rem;
+  color: #ffd978;
+}
+
+/* Rodapé: (A) Confirmar à esquerda, (B) Voltar à direita */
+.pausa-footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid #ffffff26;
+  padding-top: 4px;
+}
+
+.pausa-hints {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lolo-pausa .pausa-hints button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 10px;
+  background: transparent;
+  border: 0;
+  color: #d5d9e6;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.pausa-hints kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.8em;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--con-label);
+  border-radius: 99px;
+  color: var(--con-label);
+  font-family: var(--console-type);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.pausa-signature {
+  margin: 0;
+  text-align: center;
+  font-size: 11px;
+  color: #94a3b8;
+  line-height: 1.2;
+}
+
+.pausa-signature a {
+  color: #60a5fa;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Celular em pé: card em cima, abas embaixo */
+@media (max-width: 560px) {
+  .pause-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    align-content: start;
+  }
+
+  .pause-hero {
+    position: static;
+    flex-direction: row;
+    align-items: stretch;
+    padding: 0 0 8px;
+    border: 0;
+    border-bottom: 1px solid #ffffff26;
+  }
+
+  .pause-portrait {
+    width: 114px;
+    flex: 0 0 114px;
+  }
+
+  .pause-info {
+    gap: 4px;
+  }
+
+  .pause-info strong {
+    text-align: left;
+    font-size: 1rem;
+  }
+
+  .pause-tags {
+    justify-content: flex-start;
+  }
+
+  .pausa-tabs {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .lolo-pausa .pausa-tabs button {
+    font-size: 0.8rem;
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: nowrap;
+  }
+}
+
+/* Celular deitado: as ações da partida cabem sem rolar */
+@media (orientation: landscape) and (max-height: 479px) {
+  .pause-body {
+    grid-template-columns: 150px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .pause-hero {
+    gap: 6px;
+    padding-right: 12px;
+  }
+
+  .pause-portrait {
+    width: 98px;
+  }
+
+  .pause-game {
+    display: none;
+  }
+
+  .lolo-pausa .pause-item {
+    min-height: 44px;
+    padding-block: 5px;
+  }
+
+  .lolo-pausa .pause-item--quit {
+    margin-top: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lolo-pausa {
+    animation: none;
+  }
+}

@@ -10,7 +10,7 @@ import { LEVELS } from '../game/levels';
 interface LevelSelectModalProps {
   unlockedLevel: number;
   onSelectLevel: (levelIndex: number) => void;
-  onClose: () => void;
+  onClose?: () => void;
   backLabel?: string;
 }
 
@@ -129,9 +129,11 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
       </div>
 
       {/* Back Button */}
-      <button type="button" onClick={onClose} className="w-full">
-        {backLabel}
-      </button>
+      {onClose && (
+        <button type="button" onClick={onClose} className="w-full">
+          {backLabel}
+        </button>
+      )}
     </div>
   );
 };
