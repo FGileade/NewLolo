@@ -57,6 +57,8 @@ interface ConsoleShellProps {
   pauseHero: ReactNode;
   hint: string;
   notice?: string | null;
+  tip?: string | null;
+  tipAtTop?: boolean;
   bLabel: string;
   onMove: (direction: Direction) => void;
   onA: () => void;
@@ -72,7 +74,7 @@ interface ConsoleShellProps {
 
 export function ConsoleShell({
   children, status, screen, titleMenuOpen, activePanel, panelContent, pauseHero,
-  hint, notice, bLabel, onMove, onA, onB, onUndo, onRestart,
+  hint, notice, tip, tipAtTop, bLabel, onMove, onA, onB, onUndo, onRestart,
   onPanelChange, onToggleMenu, onToggleStart, onBackPanel, onToggleMuteShortcut,
 }: ConsoleShellProps) {
   const shell = useRef<HTMLElement>(null);
@@ -463,7 +465,8 @@ export function ConsoleShell({
           >
             {children}
           </div>
-          {showHint && boardInteractive && <p className="gba-lolo-hint" role="status">{hint}</p>}
+          {showHint && boardInteractive && !tip && <p className="gba-lolo-hint" role="status">{hint}</p>}
+          {tip && !notice && boardInteractive && <p className={`gba-lolo-tip${tipAtTop ? ' gba-lolo-tip--top' : ''}`} role="status" aria-live="polite">{tip}</p>}
           {notice && boardInteractive && <p className="gba-lolo-notice" role="status" aria-live="polite">{notice}</p>}
         </div>
       </div>

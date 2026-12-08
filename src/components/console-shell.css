@@ -67,6 +67,29 @@
   color: #fff1cf;
   font: 600 12px/1.4 system-ui, sans-serif;
 }
+.gba-lolo-tip {
+  position: absolute;
+  z-index: 4;
+  inset: auto 6px 6px;
+  margin: 0;
+  padding: 4px 10px;
+  border: 1px solid #ffe88c;
+  border-radius: 999px;
+  background: #11182bf2;
+  color: #ffe88c;
+  font: 700 12px/1.3 system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+  animation: lolo-tip-in .3s ease-out;
+}
+.gba-lolo-tip--top { inset: 34px 6px auto; }
+@keyframes lolo-tip-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gba-lolo-tip { animation: none; }
+}
 .gba-lolo-notice {
   position: absolute;
   z-index: 5;

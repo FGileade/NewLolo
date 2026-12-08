@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Direction, LiveRenderState, WorldTheme } from '../game/types';
 import { HeroSkin } from '../game/spriteAtlas';
+import { getNextStep, ONBOARDING_NUDGE_SECONDS } from '../game/onboarding';
 import {
   WORLD_VISUALS,
   DioramaTexturePack,
@@ -31,6 +32,7 @@ import {
 interface DioramaCanvasProps {
   liveRef: React.MutableRefObject<LiveRenderState>;
   heroSkin: HeroSkin;
+  guideEnabled?: boolean;
 }
 
 const DIR_TO_YAW: Record<Direction, number> = {
@@ -68,7 +70,9 @@ function detectSoftwareWebGL(): boolean {
   }
 }
 
-export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin }) => {
+export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin, guideEnabled = false }) => {
+  const guideRef = useRef(guideEnabled);
+  guideRef.current = guideEnabled;
   const mountRef = useRef<HTMLDivElement | null>(null);
   const heroSkinRef = useRef<HeroSkin>(heroSkin);
   heroSkinRef.current = heroSkin;
@@ -169,6 +173,26 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
     reticleMesh.position.y = 0.06;
     reticleMesh.visible = false;
     scene.add(reticleMesh);
+
+    // Onboarding guide marker: anel pulsante + seta flutuante sobre o alvo
+    const guideGroup = new THREE.Group();
+    const guideRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.36, 0.5, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffe88c, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthTest: false })
+    );
+    guideRing.rotation.x = -Math.PI / 2;
+    guideRing.renderOrder = 10;
+    const guideArrow = new THREE.Mesh(
+      new THREE.ConeGeometry(0.2, 0.42, 4),
+      new THREE.MeshBasicMaterial({ color: 0xffe88c, depthTest: false })
+    );
+    guideArrow.rotation.x = Math.PI;
+    guideArrow.renderOrder = 11;
+    guideGroup.add(guideRing, guideArrow);
+    guideGroup.visible = false;
+    scene.add(guideGroup);
+    let guideKey = '';
+    let guideSince = performance.now();
 
     // Laser Beam cylinder
     const laserMat = new THREE.MeshBasicMaterial({ color: 0xff2b55, transparent: true, opacity: 0.94 });
@@ -790,6 +814,25 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
             reticleMesh.scale.setScalar(0.95 + Math.sin(t * 8) * 0.1);
           }
         }
+      }
+
+      // 13. Onboarding guide marker
+      const step = guideRef.current ? getNextStep(s) : null;
+      if (step) {
+        const key = `${step.kind}:${step.target.x},${step.target.y}:${s.player.x},${s.player.y}`;
+        if (key !== guideKey) {
+          guideKey = key;
+          guideSince = performance.now();
+        }
+        const idle = (performance.now() - guideSince) / 1000 > ONBOARDING_NUDGE_SECONDS;
+        const pulse = 0.5 + 0.5 * Math.sin(t * (idle ? 9 : 5));
+        guideGroup.visible = true;
+        guideGroup.position.set(step.target.x - 5, 0.15, step.target.y - 5);
+        guideRing.scale.setScalar(0.95 + pulse * (idle ? 0.3 : 0.15));
+        guideArrow.position.y = 0.95 + Math.sin(t * 6) * 0.12;
+      } else {
+        guideGroup.visible = false;
+        guideKey = '';
       }
 
       // Standard Native Hardware MSAA Render

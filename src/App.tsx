@@ -18,6 +18,7 @@ import { StoryModal } from './components/StoryModal';
 import { GameOverModal } from './components/GameOverModal';
 import { EndingScreen } from './components/EndingScreen';
 import { PixelSpriteIcon } from './components/PixelSpriteIcon';
+import { getNextStep, ONBOARDING_ROOM_ID, readOnboardingDone, writeOnboardingDone } from './game/onboarding';
 
 const SKIN_STORAGE_KEY = 'NEW_LOLO_HERO_SKIN_V1';
 const GFX_STORAGE_KEY = 'NEW_LOLO_GRAPHICS_MODE_V1';
@@ -42,6 +43,7 @@ export default function App() {
   const [titleMenuOpen, setTitleMenuOpen] = useState(false);
   const [muted, setMuted] = useState(sound.getIsMuted());
   const [restartConfirmVisible, setRestartConfirmVisible] = useState(false);
+  const [onboardingDone, setOnboardingDone] = useState(readOnboardingDone);
   const wasPlayingRef = useRef(false);
   const restartConfirmAtRef = useRef<number | null>(null);
   const restartConfirmTimerRef = useRef<number | null>(null);
@@ -184,6 +186,20 @@ export default function App() {
   const unlockedCount = Math.min(LEVELS.length, safeUnlockedIndex + 1);
   const hasProgress = unlockedLevel > 0;
   const inMatch = screen === 'PLAYING' || screen === 'PAUSED';
+
+  // Onboarding: só no 1º jogo (sala 1-1) e enquanto não foi concluído/desligado.
+  const guideActive = !onboardingDone && screen === 'PLAYING' && currentLevel.id === ONBOARDING_ROOM_ID
+    && !player.isDead && !player.isVictory;
+  const guideTip = guideActive ? getNextStep(liveRef.current)?.tip ?? null : null;
+
+  const finishOnboarding = useCallback(() => {
+    setOnboardingDone(true);
+    writeOnboardingDone(true);
+  }, []);
+
+  useEffect(() => {
+    if (!onboardingDone && player.isVictory && currentLevel.id === ONBOARDING_ROOM_ID) finishOnboarding();
+  }, [onboardingDone, player.isVictory, currentLevel.id, finishOnboarding]);
 
   const closeAllPanels = useCallback((resumeIfPaused = true) => {
     setActivePanel(null);
@@ -414,6 +430,11 @@ export default function App() {
       if (panel.config === 'Console') return null;
       return <>
         {item('Visual', handleToggleGraphicsMode, graphicsMode === '3D_ALBW' ? '3D Diorama' : '2D GBA')}
+        {item('Dicas de início', () => {
+          const next = !onboardingDone;
+          setOnboardingDone(next);
+          writeOnboardingDone(next);
+        }, onboardingDone ? 'Desligado' : 'Ligado', undefined, !onboardingDone)}
         {graphicsMode === '2D_GBA' && item('Efeito CRT', () => setCrtEnabled(value => !value), crtEnabled ? 'Ligado' : 'Desligado', undefined, crtEnabled)}
       </>;
     }
@@ -434,6 +455,8 @@ export default function App() {
         pauseHero={pauseHero}
         onPanelChange={setActivePanel}
         hint={currentLevel.hint}
+        tip={guideTip}
+        tipAtTop={player.y > 5}
         notice={restartConfirmVisible && !player.isDead && !player.isVictory ? RESTART_CONFIRM_TEXT : null}
         status={statusBar}
         bLabel={readyPower ? 'B: usar poder especial' : 'B: reiniciar sala'}
@@ -450,12 +473,13 @@ export default function App() {
         {inMatch && (
           <div className="gba-lolo-stage">
             {graphicsMode === '3D_ALBW' ? (
-              <DioramaCanvas liveRef={liveRef} heroSkin={heroSkin} />
+              <DioramaCanvas liveRef={liveRef} heroSkin={heroSkin} guideEnabled={guideActive} />
             ) : (
               <GameCanvas
                 liveRef={liveRef}
                 crtEnabled={crtEnabled}
                 heroSkin={heroSkin}
+                guideEnabled={guideActive}
               />
             )}
 

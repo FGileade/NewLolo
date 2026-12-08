@@ -9,14 +9,18 @@ import React, { useRef, useEffect } from 'react';
 import { LiveRenderState, Particle } from '../game/types';
 import { GBASpriteRenderer } from '../game/sprites';
 import { HeroSkin, spriteAtlas } from '../game/spriteAtlas';
+import { getNextStep, ONBOARDING_NUDGE_SECONDS } from '../game/onboarding';
 
 interface GameCanvasProps {
   liveRef: React.MutableRefObject<LiveRenderState>;
   crtEnabled: boolean;
   heroSkin: HeroSkin;
+  guideEnabled?: boolean;
 }
 
-export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, heroSkin }) => {
+export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, heroSkin, guideEnabled = false }) => {
+  const guideRef = useRef(guideEnabled);
+  guideRef.current = guideEnabled;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<Particle[]>([]);
   const heroSkinRef = useRef<HeroSkin>(heroSkin);
@@ -41,6 +45,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, her
 
     let animId: number;
     let lastTime = performance.now();
+    let guideKey = '';
+    let guideSince = performance.now();
 
     const renderFrame = (now: number) => {
       const dt = Math.min((now - lastTime) / 1000, 0.05);
@@ -196,6 +202,43 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, her
       // 11. Draw Medusa Laser Beams
       if (laserBeam && laserBeam.active) {
         GBASpriteRenderer.drawLaser(ctx, laserBeam, TILE_SIZE);
+      }
+
+      // 11b. Onboarding: destaque do próximo passo (anel pulsante + seta)
+      const step = guideRef.current ? getNextStep(liveRef.current) : null;
+      if (step) {
+        const key = `${step.kind}:${step.target.x},${step.target.y}:${player.x},${player.y}`;
+        if (key !== guideKey) {
+          guideKey = key;
+          guideSince = now;
+        }
+        const idle = (now - guideSince) / 1000 > ONBOARDING_NUDGE_SECONDS;
+        const gx = step.target.x * TILE_SIZE + TILE_SIZE / 2;
+        const gy = step.target.y * TILE_SIZE + TILE_SIZE / 2;
+        const pulse = 0.5 + 0.5 * Math.sin(time * (idle ? 9 : 5));
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 232, 140, ${0.55 + pulse * 0.45})`;
+        ctx.fillStyle = `rgba(255, 232, 140, ${0.12 + pulse * (idle ? 0.3 : 0.15)})`;
+        ctx.lineWidth = 3;
+        const half = TILE_SIZE / 2 - 2 + pulse * (idle ? 4 : 2);
+        ctx.fillRect(gx - half, gy - half, half * 2, half * 2);
+        ctx.strokeRect(gx - half, gy - half, half * 2, half * 2);
+        // seta apontando para o alvo
+        const bob = Math.sin(time * 6) * 3;
+        const ay = gy - TILE_SIZE / 2 - 8 - bob;
+        ctx.fillStyle = '#ffe88c';
+        ctx.strokeStyle = '#141b1b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(gx - 7, ay - 9);
+        ctx.lineTo(gx + 7, ay - 9);
+        ctx.lineTo(gx, ay + 2);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.fill();
+        ctx.restore();
+      } else {
+        guideKey = '';
       }
 
       // 12. Ambient Environmental Particles
