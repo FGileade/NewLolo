@@ -482,10 +482,11 @@ export default function App() {
             <div className="illustration" aria-hidden="true">
               <div className="art lolo-title-art">
                 <PixelSpriteIcon spriteKey={spriteAtlas.getHeroSpriteKey(heroSkin)} alt="" className="lolo-title-hero" />
-                <PixelSpriteIcon spriteKey="PRINCESS_LALA" alt="" className="lolo-title-hero" />
               </div>
             </div>
-            <h1 className="lolo-title-name">Guardiões do Castelo</h1>
+            <h1 className="lolo-title-name">
+              <img src="/assets/castle-night/wordmark.png" alt="Guardiões do Castelo" />
+            </h1>
             <div className="content">
               <div className="main-menu">
                 {titleMenuOpen ? (
