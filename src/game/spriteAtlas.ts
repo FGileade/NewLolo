@@ -53,10 +53,24 @@ export type SpriteKey =
   | 'FLOOR_GARDEN'
   | 'GRASS_PLAIN'
   | 'GRASS_FLOWERS'
-  | 'WALL_STONE';
+  | 'WALL_STONE'
+  | 'CASTLE_FLOOR_A'
+  | 'CASTLE_FLOOR_B'
+  | 'CASTLE_FLOOR_C'
+  | 'CASTLE_FLOOR_D'
+  | 'CASTLE_WALL'
+  | 'CASTLE_WALL_MOSS'
+  | 'CASTLE_BLOCK'
+  | 'CASTLE_CHEST_CLOSED'
+  | 'CASTLE_CHEST_OPEN'
+  | 'CASTLE_GATE_CLOSED'
+  | 'CASTLE_GATE_OPEN'
+  | 'CASTLE_TORCH'
+  | 'CASTLE_BANNER';
 
 const PACK_PATH = '/assets/pixel-art-top-down';
 const SHEETS = {
+  castle: '/assets/castle-night/tiles.png',
   legacy1: '/assets/aistudio/preview-part-1_27c91dfd.png',
   legacy2: '/assets/aistudio/preview-part-2_07e6561b.png',
   player: `${PACK_PATH}/player.png`,
@@ -96,8 +110,19 @@ for (let frame = 0; frame < 32; frame++) {
   };
 }
 
+const CASTLE_SPRITES = [
+  'CASTLE_FLOOR_A', 'CASTLE_FLOOR_B', 'CASTLE_FLOOR_C', 'CASTLE_FLOOR_D',
+  'CASTLE_WALL', 'CASTLE_WALL_MOSS', 'CASTLE_BLOCK', 'CASTLE_CHEST_CLOSED',
+  'CASTLE_CHEST_OPEN', 'CASTLE_GATE_CLOSED', 'CASTLE_GATE_OPEN', 'CASTLE_TORCH',
+  'HEART_FULL', 'CASTLE_BANNER',
+] as const;
+const CASTLE_RECTS = Object.fromEntries(CASTLE_SPRITES.map((key, i) => [
+  key, { sheet: 'castle', x: i % 7 * 48, y: Math.floor(i / 7) * 48, w: 48, h: 48 },
+])) as Record<typeof CASTLE_SPRITES[number], SpriteRect>;
+
 const SPRITE_RECTS: Record<SpriteKey, SpriteRect> = {
   ...GREEN_FRAMES,
+  ...CASTLE_RECTS,
   HERO_BLUE: { sheet: 'player', x: 6, y: 10, w: 21, h: 48, tint: BLUE },
   HERO_BLUE_BACK: { sheet: 'player', x: 38, y: 10, w: 21, h: 48, tint: BLUE },
   HERO_BLUE_SIDE: { sheet: 'player', x: 69, y: 10, w: 21, h: 48, tint: BLUE },
@@ -105,7 +130,6 @@ const SPRITE_RECTS: Record<SpriteKey, SpriteRect> = {
   PRINCESS_LALA: { sheet: 'player', x: 6, y: 10, w: 21, h: 48, tint: PINK },
 
   // Collectibles & Puzzle Objects
-  HEART_FULL: { sheet: 'legacy1', x: 344, y: 333, w: 32, h: 26 },
   HEART_HALF: { sheet: 'legacy1', x: 378, y: 333, w: 32, h: 26 },
   HEART_EMPTY: { sheet: 'legacy1', x: 412, y: 333, w: 32, h: 26 },
   CHEST_CLOSED: { sheet: 'props', x: 96, y: 30, w: 32, h: 31 },

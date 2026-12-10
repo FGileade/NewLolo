@@ -12,6 +12,8 @@ import {
 } from './types';
 import { spriteAtlas, SpriteKey, HeroSkin } from './spriteAtlas';
 
+const CASTLE_FLOORS = ['CASTLE_FLOOR_A', 'CASTLE_FLOOR_B', 'CASTLE_FLOOR_C', 'CASTLE_FLOOR_D'] as const;
+
 export class GBASpriteRenderer {
   // Exact colors extracted from Palette_769f5ae6.png
   static readonly PALETTES = {
@@ -167,6 +169,10 @@ export class GBASpriteRenderer {
     const pal = this.PALETTES[theme] || this.PALETTES.CASTLE;
     const isEven = (col + row) % 2 === 0;
     const u = size / 16;
+
+    const variation = ((col * 73856093) ^ (row * 19349663)) >>> 0;
+    const castleFloor = CASTLE_FLOORS[(variation >>> 2) % CASTLE_FLOORS.length];
+    if (theme === 'CASTLE' && this.drawSpriteCentered(ctx, castleFloor, x, y, size, { scale: 1 })) return;
 
     const floor = theme === 'GARDENS' ? 'FLOOR_GARDEN' : 'FLOOR_STONE';
     ctx.fillStyle = isEven ? pal.FLOOR_1 : pal.FLOOR_2;
@@ -328,6 +334,9 @@ export class GBASpriteRenderer {
 
     ctx.fillStyle = this.PALETTES.OUTLINE;
     ctx.fillRect(x, y, size, size);
+    const wall = (Math.round(x / size) + 3 * Math.round(y / size)) % 4 === 0
+      ? 'CASTLE_WALL_MOSS' : 'CASTLE_WALL';
+    if (theme === 'CASTLE' && this.drawSpriteCentered(ctx, wall, x, y, size, { scale: 1 })) return;
     if (this.drawSpriteCentered(ctx, 'WALL_STONE', x, y, size, { scale: 1 })) {
       ctx.fillStyle = pal.WALL_TOP;
       ctx.save();
@@ -551,6 +560,9 @@ export class GBASpriteRenderer {
     ctx.fillStyle = pal.WALL_DEEP;
     ctx.fillRect(x, y, size, size);
 
+    const gate = isOpen ? 'CASTLE_GATE_OPEN' : 'CASTLE_GATE_CLOSED';
+    if (theme === 'CASTLE' && this.drawSpriteCentered(ctx, gate, x, y, size, { scale: 1 })) return;
+
     if (!isOpen) {
       // Locked Golden Keyhole Block sprite!
       if (this.drawSpriteCentered(ctx, 'LOCK_BLOCK', x, y, size, { scale: 0.96 })) {
@@ -570,6 +582,29 @@ export class GBASpriteRenderer {
     }
   }
 
+  static drawCastleDecor(ctx: CanvasRenderingContext2D, tile: number, time: number) {
+    for (const col of [2, 10]) {
+      this.drawSpriteCentered(ctx, 'CASTLE_BANNER', col * tile, 0, tile);
+    }
+    for (const col of [4, 8]) {
+      const x = col * tile;
+      this.drawWarmLight(ctx, x + tile / 2, tile * 0.45, tile * 1.9, 0.23 + Math.sin(time * 9 + col) * 0.035);
+      this.drawSpriteCentered(ctx, 'CASTLE_TORCH', x, 0, tile);
+    }
+  }
+
+  private static drawWarmLight(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, strength: number) {
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    glow.addColorStop(0, `rgba(255, 171, 64, ${strength})`);
+    glow.addColorStop(0.5, `rgba(255, 134, 44, ${strength / 2})`);
+    glow.addColorStop(1, 'rgba(255, 134, 44, 0)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    ctx.restore();
+  }
+
   // --- COLLECTIBLES & PUZZLE OBJECTS ---
 
   static drawHeartFramer(ctx: CanvasRenderingContext2D, heart: HeartFramer, size: number, time: number) {
@@ -582,7 +617,9 @@ export class GBASpriteRenderer {
 
     const floatY = Math.sin(time * 5 + heart.x + heart.y) * (u * 1.1);
 
-    // Subtle golden glow if heart grants magic shots
+    this.drawWarmLight(ctx, x + size / 2, y + size / 2 + floatY, size * 0.75, 0.34);
+
+    // Cyan glow if the heart grants magic shots
     if (heart.shotsGranted > 0) {
       ctx.save();
       ctx.fillStyle = 'rgba(113, 221, 238, 0.35)';
@@ -610,12 +647,14 @@ export class GBASpriteRenderer {
     ctx.fill();
   }
 
-  static drawEmeraldFramer(ctx: CanvasRenderingContext2D, block: EmeraldFramer, size: number) {
+  static drawEmeraldFramer(ctx: CanvasRenderingContext2D, block: EmeraldFramer, size: number, theme: WorldTheme) {
     const x = block.renderX * size;
     const y = block.renderY * size;
     const u = size / 16;
 
     this.drawShadow(ctx, x + size / 2, y + u * 14, u * 6.4, u * 2.6);
+
+    if (theme === 'CASTLE' && this.drawSpriteCentered(ctx, 'CASTLE_BLOCK', x, y, size)) return;
 
     // Pushable crate with an inlaid jewel.
     if (this.drawSpriteCentered(ctx, 'CRATE_BLOCK', x, y, size, { scale: 0.94 })) {
@@ -628,15 +667,19 @@ export class GBASpriteRenderer {
     ctx.fillRect(x + u * 2, y + u * 2, u * 12, u * 12);
   }
 
-  static drawChest(ctx: CanvasRenderingContext2D, chest: JewelChest, size: number, time: number) {
+  static drawChest(ctx: CanvasRenderingContext2D, chest: JewelChest, size: number, time: number, theme: WorldTheme) {
     const x = chest.x * size;
     const y = chest.y * size;
     const u = size / 16;
 
     this.drawShadow(ctx, x + size / 2, y + u * 13.8, u * 6.2, u * 2.4);
 
+    const closedSprite = theme === 'CASTLE' ? 'CASTLE_CHEST_CLOSED' : 'CHEST_CLOSED';
+    const openSprite = theme === 'CASTLE' ? 'CASTLE_CHEST_OPEN' : 'CHEST_OPEN';
+    if (!chest.isCollected) this.drawWarmLight(ctx, x + size / 2, y + size / 2, size, chest.isOpen ? 0.42 : 0.22);
+
     if (!chest.isOpen) {
-      if (this.drawSpriteCentered(ctx, 'CHEST_CLOSED', x, y, size, { scale: 0.92 })) return;
+      if (this.drawSpriteCentered(ctx, closedSprite, x, y, size, { scale: 0.92 })) return;
     } else if (!chest.isCollected) {
       // Radiant golden aura behind open chest
       ctx.save();
@@ -646,14 +689,14 @@ export class GBASpriteRenderer {
       ctx.fill();
       ctx.restore();
 
-      this.drawSpriteCentered(ctx, 'CHEST_OPEN', x, y, size, { scale: 0.92 });
+      this.drawSpriteCentered(ctx, openSprite, x, y, size, { scale: 0.92 });
 
       // Floating Magical Blue Jewel hovering over open chest!
       const floatY = -u * 4.5 + Math.sin(time * 5.5) * (u * 1.6);
       this.drawSpriteCentered(ctx, 'JEWEL_BLUE', x, y, size, { scale: 0.65, offsetY: floatY });
       return;
     } else {
-      if (this.drawSpriteCentered(ctx, 'CHEST_OPEN', x, y, size, { scale: 0.92, alpha: 0.72 })) return;
+      if (this.drawSpriteCentered(ctx, openSprite, x, y, size, { scale: 0.92, alpha: 0.72 })) return;
     }
 
     ctx.fillStyle = '#e0394c';

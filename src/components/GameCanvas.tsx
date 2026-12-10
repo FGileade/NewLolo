@@ -84,6 +84,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, her
         }
       }
 
+      if (theme === 'CASTLE') GBASpriteRenderer.drawCastleDecor(ctx, TILE_SIZE, time);
+
       // Playfield offset inside perimeter (1 tile margin)
       ctx.save();
       ctx.translate(TILE_SIZE, TILE_SIZE);
@@ -166,11 +168,11 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, her
       });
 
       // 5. Draw Jewel Chest
-      GBASpriteRenderer.drawChest(ctx, chest, TILE_SIZE, time);
+      GBASpriteRenderer.drawChest(ctx, chest, TILE_SIZE, time, theme);
 
       // 6. Draw Pushable Blocks (Crates)
       emeralds.forEach(e => {
-        GBASpriteRenderer.drawEmeraldFramer(ctx, e, TILE_SIZE);
+        GBASpriteRenderer.drawEmeraldFramer(ctx, e, TILE_SIZE, theme);
       });
 
       // 7. Draw Land Enemies & Sleeping Leepers
