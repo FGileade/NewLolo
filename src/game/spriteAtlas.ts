@@ -240,7 +240,7 @@ class SpriteAtlasManager {
     if (this.loaded) return Promise.resolve();
     if (this.loadingPromise) return this.loadingPromise;
 
-    this.loadingPromise = Promise.all(
+    this.loadingPromise = Promise.allSettled(
       (Object.keys(SHEETS) as Sheet[]).map(async sheet => {
         const image = await this.loadImage(SHEETS[sheet]);
         const source = sheet === 'legacy1' || sheet === 'legacy2'
@@ -250,7 +250,14 @@ class SpriteAtlasManager {
       }),
     )
       .then(entries => {
-        const sheets = new Map(entries);
+        const sheets = new Map<Sheet, HTMLImageElement | HTMLCanvasElement>();
+        for (const entry of entries) {
+          if (entry.status === 'fulfilled') {
+            sheets.set(...entry.value);
+          } else {
+            console.warn('Sprite sheet unavailable:', entry.reason);
+          }
+        }
         for (const [key, rect] of Object.entries(SPRITE_RECTS)) {
           if (!rect) continue;
           const { sheet, x, y, w, h, tint } = rect;
@@ -290,7 +297,7 @@ class SpriteAtlasManager {
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => resolve(img);
-      img.onerror = reject;
+      img.onerror = () => reject(new Error(`Unable to load sprite sheet: ${url}`));
       img.src = url;
     });
   }
