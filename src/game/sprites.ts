@@ -1,9 +1,3 @@
-/**
- * ADVENTURES OF LOLO - GBA EDITION (NINJA ADVENTURE SPRITE PACK)
- * Renders crisp pixel-art sprites extracted from the attached Ninja Adventure sheets
- * paired with the exact official color palette from Palette_769f5ae6.png.
- */
-
 import {
   Direction,
   WorldTheme,
@@ -159,7 +153,7 @@ export class GBASpriteRenderer {
     ctx.restore();
   }
 
-  // --- TILE & ENVIRONMENT RENDERING (Ninja Adventure Palette) ---
+  // --- TILE & ENVIRONMENT RENDERING ---
 
   static drawFloor(
     ctx: CanvasRenderingContext2D,
@@ -174,11 +168,15 @@ export class GBASpriteRenderer {
     const isEven = (col + row) % 2 === 0;
     const u = size / 16;
 
-    // Warm base floor tile
+    const floor = theme === 'GARDENS' ? 'FLOOR_GARDEN' : 'FLOOR_STONE';
     ctx.fillStyle = isEven ? pal.FLOOR_1 : pal.FLOOR_2;
     ctx.fillRect(x, y, size, size);
+    this.drawSpriteCentered(ctx, floor, x, y, size, {
+      scale: 1,
+      alpha: theme === 'CASTLE' || theme === 'GARDENS' ? 1 : 0.42,
+    });
 
-    // Subtle handcrafted tile bevel matching Ninja Adventure ground tiles
+    // Subtle bevel keeps the puzzle grid visible over the tileset.
     ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
     ctx.fillRect(x, y, size, u * 0.8);
     ctx.fillStyle = 'rgba(20, 27, 27, 0.08)';
@@ -260,6 +258,15 @@ export class GBASpriteRenderer {
     ctx.fillStyle = isEven ? '#74a334' : '#56864c';
     ctx.fillRect(x, y, size, size);
 
+    const grass = (col + row) % 3 === 0 ? 'GRASS_FLOWERS' : 'GRASS_PLAIN';
+    if (this.drawSpriteCentered(ctx, grass, x, y, size, { scale: 1 })) {
+      // Keep the safe tile distinguishable from a garden floor.
+      ctx.strokeStyle = '#adbc3a';
+      ctx.lineWidth = u;
+      ctx.strokeRect(x + u / 2, y + u / 2, size - u, size - u);
+      return;
+    }
+
     // Soft leaf border
     ctx.fillStyle = '#adbc3a';
     ctx.fillRect(x, y, size, u * 1.1);
@@ -319,9 +326,21 @@ export class GBASpriteRenderer {
     const pal = this.PALETTES[theme] || this.PALETTES.CASTLE;
     const u = size / 16;
 
-    // Crisp Ninja Adventure dark outline frame
     ctx.fillStyle = this.PALETTES.OUTLINE;
     ctx.fillRect(x, y, size, size);
+    if (this.drawSpriteCentered(ctx, 'WALL_STONE', x, y, size, { scale: 1 })) {
+      ctx.fillStyle = pal.WALL_TOP;
+      ctx.save();
+      ctx.globalAlpha *= theme === 'CASTLE' ? 0.1 : 0.25;
+      ctx.fillRect(x, y, size, size);
+      ctx.restore();
+      if (!isPerimeter) {
+        ctx.strokeStyle = this.PALETTES.OUTLINE;
+        ctx.lineWidth = u;
+        ctx.strokeRect(x + u / 2, y + u / 2, size - u, size - u);
+      }
+      return;
+    }
 
     // Masonry inner face
     ctx.fillStyle = pal.WALL_MAIN;
@@ -598,7 +617,7 @@ export class GBASpriteRenderer {
 
     this.drawShadow(ctx, x + size / 2, y + u * 14, u * 6.4, u * 2.6);
 
-    // Pushable Ninja Adventure Crate with inlaid Jewel emblem!
+    // Pushable crate with an inlaid jewel.
     if (this.drawSpriteCentered(ctx, 'CRATE_BLOCK', x, y, size, { scale: 0.94 })) {
       this.drawSpriteCentered(ctx, 'JEWEL_BLUE', x, y, size, { scale: 0.44, offsetY: -u * 0.4 });
       return;
@@ -656,13 +675,18 @@ export class GBASpriteRenderer {
 
     this.drawShadow(ctx, x + size / 2, y + u * 14.2, u * 5.8, u * 2.4);
 
-    const heroKey = spriteAtlas.getHeroSpriteKey(heroSkin);
+    const pose = player.isPushing ? 'push' : player.isMoving ? 'walk' : 'idle';
+    const heroKey = spriteAtlas.getHeroAnimationKey(
+      heroSkin, player.dir, pose, player.moveProgress, player.isDead ? 0 : time,
+    );
+    const flipX = heroSkin === 'BLUE_HERO' && player.dir === 'RIGHT';
 
     if (player.isDead) {
       this.drawSpriteCentered(ctx, heroKey, x, y, size, {
         scale: 0.9,
         rotation: Math.PI,
-        alpha: 0.75
+        alpha: 0.75,
+        flipX
       });
       return;
     }
@@ -670,9 +694,8 @@ export class GBASpriteRenderer {
     // Lively bobbing / breathing + victory hop!
     const bob = player.isVictory
       ? -Math.abs(Math.sin(time * 10)) * (u * 4)
-      : Math.sin(time * (player.isMoving ? 14 : 4.5)) * (u * 0.9);
+      : heroSkin === 'BLUE_HERO' ? Math.sin(time * (player.isMoving ? 14 : 4.5)) * (u * 0.9) : 0;
 
-    const flipX = player.dir === 'LEFT';
     const scale = 0.96;
 
     if (this.drawSpriteCentered(ctx, heroKey, x, y, size, { scale, offsetY: bob - u * 0.5, flipX })) {

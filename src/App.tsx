@@ -27,7 +27,7 @@ const RESTART_CONFIRM_TEXT = 'Toque de novo para reiniciar';
 
 const HERO_OPTIONS: { id: HeroSkin; label: string; spriteKey: 'HERO_BLUE' | 'HERO_NINJA' }[] = [
   { id: 'BLUE_HERO', label: 'Guardião Azul', spriteKey: 'HERO_BLUE' },
-  { id: 'GREEN_NINJA', label: 'Ninja', spriteKey: 'HERO_NINJA' }
+  { id: 'GREEN_NINJA', label: 'Lolo verde', spriteKey: 'HERO_NINJA' }
 ];
 
 const POWER_LABEL: Record<SpecialPowerType, string> = {
@@ -106,7 +106,7 @@ export default function App() {
     } catch {
       // ignore
     }
-    return 'BLUE_HERO';
+    return 'GREEN_NINJA';
   });
 
   const [graphicsMode, setGraphicsMode] = useState<GraphicsMode>(() => {
@@ -118,7 +118,7 @@ export default function App() {
     } catch {
       // ignore
     }
-    return '3D_ALBW';
+    return '2D_GBA';
   });
 
   useEffect(() => {
