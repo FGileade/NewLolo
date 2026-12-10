@@ -110,6 +110,7 @@ function buildLiveState(level: RoomDefinition, lives: number, score: number): Li
       targetY: py,
       dir: startDir,
       isMoving: false,
+      isPushing: false,
       moveProgress: 1,
       moveDuration: 125,
       shots: 0,
@@ -408,6 +409,7 @@ export function useGameEngine(options?: UseGameEngineOptions) {
     s.player.powerAvailable = prev.player.powerAvailable;
     s.player.powerUsed = prev.player.powerUsed;
     s.player.isMoving = false;
+    s.player.isPushing = false;
     s.player.moveProgress = 1;
 
     s.hearts.forEach(h => {
@@ -465,6 +467,7 @@ export function useGameEngine(options?: UseGameEngineOptions) {
     sound.playDeath();
     s.player.isDead = true;
     s.player.isMoving = false;
+    s.player.isPushing = false;
     s.player.deathReason = reason;
     bufferedDirRef.current = null;
     activePushRef.current = null;
@@ -491,6 +494,7 @@ export function useGameEngine(options?: UseGameEngineOptions) {
     s.player.score = newScore;
     s.player.isVictory = true;
     s.player.isMoving = false;
+    s.player.isPushing = false;
     bufferedDirRef.current = null;
     activePushRef.current = null;
     syncHud();
@@ -760,6 +764,7 @@ export function useGameEngine(options?: UseGameEngineOptions) {
       s.player.targetY = ny;
       s.player.isMoving = true;
       s.player.moveProgress = 0;
+      s.player.isPushing = true;
       s.player.moveDuration = currTile === 'SAND' || destTile === 'SAND' ? 235 : 145;
       checkTileInteractions(nx, ny);
       return;
@@ -813,6 +818,7 @@ export function useGameEngine(options?: UseGameEngineOptions) {
         s.player.targetY = ny;
         s.player.isMoving = true;
         s.player.moveProgress = 0;
+        s.player.isPushing = true;
         s.player.moveDuration = currTile === 'SAND' || destTile === 'SAND' ? 235 : 145;
         checkTileInteractions(nx, ny);
         return;
@@ -1033,6 +1039,7 @@ export function useGameEngine(options?: UseGameEngineOptions) {
 
             if (s.player.moveProgress >= 1) {
               s.player.isMoving = false;
+              s.player.isPushing = false;
               s.player.renderX = s.player.x;
               s.player.renderY = s.player.y;
               if (activePushRef.current) {

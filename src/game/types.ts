@@ -174,6 +174,7 @@ export interface PlayerState {
   targetY: number;
   dir: Direction;
   isMoving: boolean;
+  isPushing: boolean;
   moveProgress: number;
   moveDuration: number;
   shots: number;

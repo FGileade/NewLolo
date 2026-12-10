@@ -2,7 +2,7 @@
  * ADVENTURES OF LOLO - GBA EDITION
  * Game Canvas Component
  * Runs an isolated 60fps requestAnimationFrame loop reading directly from liveRef
- * with smooth sub-tile interpolation, Special Power target reticle, and Ninja Adventure sprites
+ * with smooth sub-tile interpolation, Special Power target reticle, and pixel-art sprites
  */
 
 import React, { useRef, useEffect } from 'react';
