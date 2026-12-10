@@ -129,6 +129,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, her
         }
       }
 
+      if (theme === 'CASTLE') GBASpriteRenderer.drawCastleFloorLight(ctx, grid, TILE_SIZE);
+
       // 2b. Highlight valid Special Power target tile directly in front of Lolo!
       if (player.powerAvailable && !player.powerUsed && player.powerType && !player.isDead && !player.isVictory) {
         const dx = player.dir === 'RIGHT' ? 1 : player.dir === 'LEFT' ? -1 : 0;

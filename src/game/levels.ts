@@ -1,6 +1,6 @@
 /**
  * ADVENTURES OF LOLO - GBA EDITION
- * 5 Worlds with 10 Rooms each (50 Total Rooms)
+ * 5 Worlds (49 Total Rooms)
  *
  * Authentic Adventures of Lolo 1, 2 & 3 puzzle design:
  * - Zero spawn-kills, zero overlapping entities, verified logical solutions
@@ -56,48 +56,8 @@ function gridFromAscii(rows: string[]): TileType[][] {
   return g;
 }
 
-// Handcrafted World 1 (Rooms 1-1 to 1-10) introducing every classic Lolo 1-3 mechanic cleanly
+// Handcrafted World 1 (Rooms 1-2 to 1-10) introducing every classic Lolo 1-3 mechanic cleanly
 const WORLD_1_ROOMS: RoomDefinition[] = [
-  // ROOM 1-1: Basic movement, blocks, hearts & chest
-  {
-    id: 1,
-    world: 1,
-    roomNumber: 1,
-    worldName: 'O Castelo Esmeralda',
-    name: 'O Pátio das Rosas',
-    subtitle: 'Aprendizado: Blocos e Corações',
-    hint: 'Empurre os blocos para abrir caminho e pegue os 3 corações para abrir o Baú Real!',
-    theme: 'CASTLE',
-    grid: gridFromAscii([
-      '...........',
-      '..T.....T..',
-      '...........',
-      '.....R.....',
-      '...........',
-      '...........',
-      '.....R.....',
-      '...........',
-      '..T.....T..',
-      '...........',
-      '...........'
-    ]),
-    exitDoor: { x: 5, y: -1 },
-    chest: { x: 5, y: 5 },
-    hearts: [
-      { x: 2, y: 3, shots: 0 },
-      { x: 8, y: 3, shots: 0 },
-      { x: 5, y: 8, shots: 0 }
-    ],
-    emeralds: [
-      { x: 4, y: 4 },
-      { x: 6, y: 4 }
-    ],
-    enemies: [
-      { type: 'SNAKEY', x: 2, y: 6, dir: 'RIGHT' }
-    ],
-    playerStart: { x: 5, y: 9, dir: 'UP' }
-  },
-
   // ROOM 1-2: Safe spawn Medusa shield tutorial (FIXED: Lolo spawns safely off Medusa's sightline!)
   {
     id: 2,

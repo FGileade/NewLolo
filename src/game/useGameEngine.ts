@@ -35,6 +35,7 @@ import { sound } from './sound';
 const SAVE_KEY = 'NEW_LOLO_GBA_SAVE_V2';
 
 interface SavedProgress {
+  firstRoomId?: number;
   unlockedLevel: number;
   currentLevelIndex: number;
   highScore: number;
@@ -52,7 +53,9 @@ function readSavedProgress(): { unlockedLevel: number; highScore: number } {
     const savedStr = localStorage.getItem(SAVE_KEY);
     if (savedStr) {
       const saved: SavedProgress = JSON.parse(savedStr);
-      const safeUnlocked = Math.max(0, Math.min(saved.unlockedLevel || 0, LEVELS.length - 1));
+      // Older saves include M1-1 at index zero.
+      const offset = saved.firstRoomId === LEVELS[0].id ? 0 : 1;
+      const safeUnlocked = Math.max(0, Math.min((saved.unlockedLevel || 0) - offset, LEVELS.length - 1));
       return {
         unlockedLevel: safeUnlocked,
         highScore: saved.highScore || 0
@@ -267,6 +270,7 @@ export function useGameEngine(options?: UseGameEngineOptions) {
       unlockedLevelRef.current = nextUnlocked;
 
       const data: SavedProgress = {
+        firstRoomId: LEVELS[0].id,
         unlockedLevel: nextUnlocked,
         currentLevelIndex: currentIdx,
         highScore: nextHigh

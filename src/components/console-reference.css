@@ -1389,3 +1389,68 @@
     margin-inline: auto;
   }
 }
+
+/* The active console uses the viewport, including in short landscape. */
+#lolo-console:has(.gba-lolo-stage) {
+  background: linear-gradient(145deg,
+    color-mix(in srgb, var(--con-face) 26%, #19222f),
+    color-mix(in srgb, var(--con-face) 12%, #151b24));
+}
+
+@media (orientation: landscape) {
+  #lolo-console:has(.gba-lolo-stage) {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    min-height: 0;
+    padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    grid-template:
+      "l screen r" auto
+      "dpad screen ab" minmax(0, 1fr)
+      "logo screen meta" auto /
+      clamp(96px, 17vw, 188px) minmax(0, 1fr) clamp(96px, 17vw, 188px);
+    gap: clamp(5px, 1.2vw, 16px);
+    align-items: center;
+  }
+
+  #lolo-console:has(.gba-lolo-stage) :is([data-area=l], [data-area=r], [data-area=dpad], [data-area=ab], [data-area=logo], [data-area=meta]) {
+    place-self: center;
+    margin: 0;
+  }
+
+  #lolo-console:has(.gba-lolo-stage) [data-area=screen] {
+    align-self: stretch;
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    min-height: 0;
+    container-type: size;
+  }
+
+  #lolo-console:has(.gba-lolo-stage) .gba-dpad {
+    width: clamp(96px, min(17vw, 38dvh), 168px);
+  }
+
+  #lolo-console:has(.gba-lolo-stage) .gba-ab {
+    width: clamp(94px, min(16vw, 39dvh), 167px);
+    height: clamp(102px, 35dvh, 158px);
+  }
+
+  #lolo-console:has(.gba-lolo-stage) .gba-ab button {
+    width: clamp(44px, min(8.5vw, 17dvh), 72px);
+  }
+
+  #lolo-console:has(.gba-lolo-stage) :is(.gba-ombro, .gba-peq button) {
+    min-height: 44px;
+  }
+
+  #lolo-console:has(.gba-lolo-stage) .gba-logo-img {
+    width: clamp(28px, 8dvh, 46px);
+  }
+
+  #lolo-console:has(.gba-lolo-stage) [data-area=spk] {
+    display: none;
+  }
+}
