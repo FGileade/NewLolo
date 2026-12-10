@@ -5,8 +5,7 @@ export type HeroSkin = 'BLUE_HERO' | 'GREEN_NINJA';
 export type SpriteKey =
   // Heroes & NPCs
   | 'HERO_BLUE'
-  | 'HERO_BLUE_BACK'
-  | 'HERO_BLUE_SIDE'
+  | `HERO_BLUE_FRAME_${number}`
   | 'HERO_NINJA'
   | `HERO_NINJA_FRAME_${number}`
   | 'PRINCESS_LALA'
@@ -74,7 +73,8 @@ const SHEETS = {
   legacy1: '/assets/aistudio/preview-part-1_27c91dfd.png',
   legacy2: '/assets/aistudio/preview-part-2_07e6561b.png',
   player: `${PACK_PATH}/player.png`,
-  loloVerde: `${PACK_PATH}/lolo-verde.png`,
+  heroiAzul: `${PACK_PATH}/heroi-azul-40.png`,
+  heroiVerde: `${PACK_PATH}/heroi-verde-40.png`,
   props: `${PACK_PATH}/props.png`,
   plants: `${PACK_PATH}/plants.png`,
   grass: `${PACK_PATH}/grass.png`,
@@ -93,21 +93,59 @@ interface SpriteRect {
   h: number;
 }
 
-const BLUE = [49, 156, 229] as const;
 const PINK = [242, 132, 181] as const;
 
-const GREEN_DIRECTIONS: Record<Direction, number> = { DOWN: 0, UP: 1, RIGHT: 2, LEFT: 3 };
-const GREEN_FRAMES: Record<`HERO_NINJA_FRAME_${number}`, SpriteRect> = {};
-
+const HERO_DIRECTIONS: Record<Direction, number> = { DOWN: 0, UP: 1, RIGHT: 2, LEFT: 3 };
+const HERO_FRAMES: Partial<Record<SpriteKey, SpriteRect>> = {};
 for (let frame = 0; frame < 32; frame++) {
-  // Use the same crop and feet baseline for every pose.
-  GREEN_FRAMES[`HERO_NINJA_FRAME_${frame}`] = {
-    sheet: 'loloVerde',
-    x: (frame % 8) * 32 + 4,
-    y: Math.floor(frame / 8) * 32 + 4,
-    w: 24,
-    h: 26,
-  };
+  const rect = { x: (frame % 8) * 40, y: Math.floor(frame / 8) * 40, w: 40, h: 40 };
+  HERO_FRAMES[`HERO_BLUE_FRAME_${frame}`] = { ...rect, sheet: 'heroiAzul' };
+  HERO_FRAMES[`HERO_NINJA_FRAME_${frame}`] = { ...rect, sheet: 'heroiVerde' };
+}
+
+// Add a one-pixel outline before scaling so it stays crisp at any viewport size.
+function finishHeroSprite(ctx: CanvasRenderingContext2D, width: number, height: number) {
+  const image = ctx.getImageData(0, 0, width, height);
+  const original = new Uint8ClampedArray(image.data);
+  const alpha = (x: number, y: number) =>
+    x >= 0 && x < width && y >= 0 && y < height ? original[(y * width + x) * 4 + 3] : 0;
+
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const i = (y * width + x) * 4;
+      const left = alpha(x - 1, y);
+      const right = alpha(x + 1, y);
+      const above = alpha(x, y - 1);
+      const below = alpha(x, y + 1);
+      if (!original[i + 3] && Math.max(left, right, above, below) >= 128) {
+        image.data.set([15, 19, 30, 255], i);
+      } else if (y < height * 0.55 && original[i + 3] >= 128 && !above && (left || right) && below) {
+        // Lift only the upper edge, keeping each hero's palette and silhouette.
+        for (let c = 0; c < 3; c++) {
+          image.data[i + c] += Math.round((214 - original[i + c]) * 0.32);
+        }
+      }
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
+const shadedCastleItems = new Set<string>([
+  'CASTLE_BLOCK', 'CASTLE_CHEST_CLOSED', 'CASTLE_CHEST_OPEN', 'HEART_FULL',
+]);
+
+function shadeCastleItem(ctx: CanvasRenderingContext2D, width: number, height: number) {
+  // Shade only opaque pixels so the atlas cutouts stay transparent.
+  const light = ctx.createLinearGradient(0, 0, width * 0.35, height);
+  light.addColorStop(0, 'rgba(255, 235, 191, 0.27)');
+  light.addColorStop(0.36, 'rgba(255, 235, 191, 0)');
+  light.addColorStop(0.62, 'rgba(17, 25, 44, 0)');
+  light.addColorStop(1, 'rgba(17, 25, 44, 0.38)');
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = light;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
 }
 
 const CASTLE_SPRITES = [
@@ -120,13 +158,11 @@ const CASTLE_RECTS = Object.fromEntries(CASTLE_SPRITES.map((key, i) => [
   key, { sheet: 'castle', x: i % 7 * 48, y: Math.floor(i / 7) * 48, w: 48, h: 48 },
 ])) as Record<typeof CASTLE_SPRITES[number], SpriteRect>;
 
-const SPRITE_RECTS: Record<SpriteKey, SpriteRect> = {
-  ...GREEN_FRAMES,
+const SPRITE_RECTS: Partial<Record<SpriteKey, SpriteRect>> = {
+  ...HERO_FRAMES,
   ...CASTLE_RECTS,
-  HERO_BLUE: { sheet: 'player', x: 6, y: 10, w: 21, h: 48, tint: BLUE },
-  HERO_BLUE_BACK: { sheet: 'player', x: 38, y: 10, w: 21, h: 48, tint: BLUE },
-  HERO_BLUE_SIDE: { sheet: 'player', x: 69, y: 10, w: 21, h: 48, tint: BLUE },
-  HERO_NINJA: { sheet: 'loloVerde', x: 7, y: 6, w: 18, h: 24 },
+  HERO_BLUE: { sheet: 'heroiAzul', x: 0, y: 0, w: 40, h: 40 },
+  HERO_NINJA: { sheet: 'heroiVerde', x: 0, y: 0, w: 40, h: 40 },
   PRINCESS_LALA: { sheet: 'player', x: 6, y: 10, w: 21, h: 48, tint: PINK },
 
   // Collectibles & Puzzle Objects
@@ -204,7 +240,7 @@ class SpriteAtlasManager {
     if (this.loaded) return Promise.resolve();
     if (this.loadingPromise) return this.loadingPromise;
 
-    this.loadingPromise = Promise.all(
+    this.loadingPromise = Promise.allSettled(
       (Object.keys(SHEETS) as Sheet[]).map(async sheet => {
         const image = await this.loadImage(SHEETS[sheet]);
         const source = sheet === 'legacy1' || sheet === 'legacy2'
@@ -214,8 +250,17 @@ class SpriteAtlasManager {
       }),
     )
       .then(entries => {
-        const sheets = new Map(entries);
-        for (const [key, { sheet, x, y, w, h, tint }] of Object.entries(SPRITE_RECTS)) {
+        const sheets = new Map<Sheet, HTMLImageElement | HTMLCanvasElement>();
+        for (const entry of entries) {
+          if (entry.status === 'fulfilled') {
+            sheets.set(...entry.value);
+          } else {
+            console.warn('Sprite sheet unavailable:', entry.reason);
+          }
+        }
+        for (const [key, rect] of Object.entries(SPRITE_RECTS)) {
+          if (!rect) continue;
+          const { sheet, x, y, w, h, tint } = rect;
           const canvas = document.createElement('canvas');
           canvas.width = w;
           canvas.height = h;
@@ -225,6 +270,8 @@ class SpriteAtlasManager {
 
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(source, x, y, w, h, 0, 0, w, h);
+          if (sheet === 'heroiAzul' || sheet === 'heroiVerde') finishHeroSprite(ctx, w, h);
+          if (shadedCastleItems.has(key)) shadeCastleItem(ctx, w, h);
           if (tint) {
             ctx.globalCompositeOperation = 'source-atop';
             ctx.fillStyle = `rgba(${tint.join(', ')}, 0.55)`;
@@ -250,7 +297,7 @@ class SpriteAtlasManager {
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => resolve(img);
-      img.onerror = reject;
+      img.onerror = () => reject(new Error(`Unable to load sprite sheet: ${url}`));
       img.src = url;
     });
   }
@@ -311,20 +358,15 @@ class SpriteAtlasManager {
     progress: number,
     time: number,
   ): SpriteKey {
-    if (skin === 'BLUE_HERO') {
-      if (direction === 'UP') return 'HERO_BLUE_BACK';
-      if (direction === 'LEFT' || direction === 'RIGHT') return 'HERO_BLUE_SIDE';
-      return 'HERO_BLUE';
-    }
-
-    const directionIndex = GREEN_DIRECTIONS[direction];
+    const directionIndex = HERO_DIRECTIONS[direction];
+    const framePrefix = skin === 'BLUE_HERO' ? 'HERO_BLUE_FRAME_' : 'HERO_NINJA_FRAME_';
     if (pose === 'walk') {
-      return `HERO_NINJA_FRAME_${16 + directionIndex * 4 + Math.min(3, Math.floor(progress * 4))}`;
+      return `${framePrefix}${16 + directionIndex * 4 + Math.min(3, Math.floor(progress * 4))}`;
     }
     if (pose === 'push') {
-      return `HERO_NINJA_FRAME_${8 + directionIndex * 2 + Math.min(1, Math.floor(progress * 2))}`;
+      return `${framePrefix}${8 + directionIndex * 2 + Math.min(1, Math.floor(progress * 2))}`;
     }
-    return `HERO_NINJA_FRAME_${directionIndex * 2 + Math.floor(time * 2) % 2}`;
+    return `${framePrefix}${directionIndex * 2 + Math.floor(time * 2) % 2}`;
   }
 }
 

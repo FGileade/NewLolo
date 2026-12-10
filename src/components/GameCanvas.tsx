@@ -10,6 +10,65 @@ import { LiveRenderState, Particle } from '../game/types';
 import { GBASpriteRenderer } from '../game/sprites';
 import { HeroSkin, spriteAtlas } from '../game/spriteAtlas';
 
+const COURTYARD_GRASS = [
+  [0.16, 1.35], [0.27, 1.45], [0.17, 6.54],
+  [2.2, 0.23], [2.31, 0.31], [8.59, 0.27], [8.73, 0.31],
+  [2.87, 4.05], [3.02, 4.13], [7.99, 8.06], [8.12, 8.14],
+  [0.25, 10.88], [0.42, 10.82], [3.02, 10.9], [3.19, 10.84],
+  [10.39, 10.85], [10.55, 10.9], [10.79, 6.45], [10.86, 6.58],
+] as const;
+
+function engraveCourtyardFloor(tileSize: number, image?: HTMLImageElement) {
+  const floor = document.createElement('canvas');
+  floor.width = floor.height = tileSize * 11;
+  const ctx = floor.getContext('2d');
+  if (!ctx) return image;
+  ctx.fillStyle = '#bd8044';
+  ctx.fillRect(0, 0, floor.width, floor.height);
+  if (image) {
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(image, 0, 0, floor.width, floor.height);
+  }
+
+  for (let line = 1; line < 11; line++) {
+    const edge = line * tileSize;
+    for (let cell = 0; cell < 11; cell++) {
+      const variation = (line * 13 + cell * 7) % 5;
+      const start = cell * tileSize + 1 + variation * 0.45;
+      const length = tileSize - 3 - variation;
+      // Dark groove and a thin warm lip, with gaps at the crossings.
+      ctx.fillStyle = `rgba(82, 47, 25, ${0.16 + variation * 0.025})`;
+      ctx.fillRect(start, edge - 1, length, 1);
+      ctx.fillRect(edge - 1, start, length, 1);
+      ctx.fillStyle = 'rgba(255, 219, 160, 0.20)';
+      ctx.fillRect(start, edge, length, 1);
+      ctx.fillRect(edge, start, length, 1);
+    }
+  }
+  return floor;
+}
+
+function drawCourtyardGrass(ctx: CanvasRenderingContext2D, tile: number, time: number) {
+  COURTYARD_GRASS.forEach(([col, row], index) => {
+    const x = col * tile;
+    const y = row * tile;
+    const height = tile * (0.18 + (index % 3) * 0.026);
+    const sway = Math.sin(time * 1.7 + index * 1.2) * height * 0.18;
+    const colors = ['#475b2e', '#637a3e', '#8c9d50'];
+    colors.forEach((color, blade) => {
+      const spread = blade - 1;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x + spread * height * 0.21, y);
+      ctx.quadraticCurveTo(x + spread * height * 0.34, y - height * 0.55,
+        x + spread * height * 0.65 + sway, y - height * (blade === 1 ? 1 : 0.72));
+      ctx.quadraticCurveTo(x + spread * height * 0.19 + sway, y - height * 0.38,
+        x + (spread + 0.25) * height * 0.21, y);
+      ctx.fill();
+    });
+  });
+}
+
 interface GameCanvasProps {
   liveRef: React.MutableRefObject<LiveRenderState>;
   crtEnabled: boolean;
@@ -30,8 +89,14 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, her
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
     const TILES_COUNT = 13;
     const TILE_SIZE = 36;
+    const courtyardImage = new Image();
+    let courtyardFloor = engraveCourtyardFloor(TILE_SIZE);
+    courtyardImage.onload = () => { courtyardFloor = engraveCourtyardFloor(TILE_SIZE, courtyardImage); };
+    courtyardImage.src = '/assets/castle-night/m1-piso-ilustrado.jpg';
     const LOGICAL_WIDTH = TILES_COUNT * TILE_SIZE;
     const LOGICAL_HEIGHT = TILES_COUNT * TILE_SIZE;
 
@@ -69,6 +134,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, her
       ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
       const theme = currentLevel.theme || 'CASTLE';
+      const illustratedCourtyard = currentLevel.id === 2;
 
       // 1. Draw Outer Perimeter Walls & Exit Door
       for (let c = 0; c < TILES_COUNT; c++) {
@@ -89,6 +155,17 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, her
       // Playfield offset inside perimeter (1 tile margin)
       ctx.save();
       ctx.translate(TILE_SIZE, TILE_SIZE);
+
+      if (illustratedCourtyard) {
+        ctx.imageSmoothingEnabled = true;
+        if (courtyardFloor) ctx.drawImage(courtyardFloor, 0, 0, TILE_SIZE * 11, TILE_SIZE * 11);
+        ctx.imageSmoothingEnabled = false;
+        // The threshold continues the existing gate into the painted courtyard.
+        ctx.fillStyle = '#766b60';
+        ctx.fillRect(TILE_SIZE * 5.08, 0, TILE_SIZE * 0.84, TILE_SIZE * 0.2);
+        ctx.fillStyle = '#a39480';
+        ctx.fillRect(TILE_SIZE * 5.08, TILE_SIZE * 0.16, TILE_SIZE * 0.84, TILE_SIZE * 0.05);
+      }
 
       // 2. Draw Floor & Terrain Tiles
       for (let r = 0; r < 11; r++) {
@@ -123,11 +200,14 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, her
             GBASpriteRenderer.drawArrow(ctx, px, py, TILE_SIZE, 'LEFT', theme);
           } else if (tile === 'ARROW_RIGHT') {
             GBASpriteRenderer.drawArrow(ctx, px, py, TILE_SIZE, 'RIGHT', theme);
-          } else {
+          } else if (!illustratedCourtyard) {
             GBASpriteRenderer.drawFloor(ctx, px, py, TILE_SIZE, c, r, theme);
           }
         }
       }
+
+      if (theme === 'CASTLE') GBASpriteRenderer.drawCastleFloorLight(ctx, grid, TILE_SIZE);
+      if (illustratedCourtyard) drawCourtyardGrass(ctx, TILE_SIZE, reducedMotion.matches ? 0 : time);
 
       // 2b. Highlight valid Special Power target tile directly in front of Lolo!
       if (player.powerAvailable && !player.powerUsed && player.powerType && !player.isDead && !player.isVictory) {
@@ -201,7 +281,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, her
       }
 
       // 12. Ambient Environmental Particles
-      if (particlesRef.current.length < 10 && Math.random() < 0.06) {
+      if (!illustratedCourtyard && particlesRef.current.length < 10 && Math.random() < 0.06) {
         const pColor =
           theme === 'GARDENS' || theme === 'CASTLE'
             ? '#adbc3a'

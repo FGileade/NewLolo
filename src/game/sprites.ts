@@ -336,7 +336,14 @@ export class GBASpriteRenderer {
     ctx.fillRect(x, y, size, size);
     const wall = (Math.round(x / size) + 3 * Math.round(y / size)) % 4 === 0
       ? 'CASTLE_WALL_MOSS' : 'CASTLE_WALL';
-    if (theme === 'CASTLE' && this.drawSpriteCentered(ctx, wall, x, y, size, { scale: 1 })) return;
+    if (theme === 'CASTLE' && this.drawSpriteCentered(ctx, wall, x, y, size, { scale: 1 })) {
+      // The cap catches light, while the vertical face recedes toward the floor.
+      ctx.fillStyle = 'rgba(255, 234, 194, 0.18)';
+      ctx.fillRect(x, y, size, Math.round(size * 0.14));
+      ctx.fillStyle = 'rgba(13, 24, 45, 0.28)';
+      ctx.fillRect(x, y + Math.round(size * 0.72), size, Math.round(size * 0.28));
+      return;
+    }
     if (this.drawSpriteCentered(ctx, 'WALL_STONE', x, y, size, { scale: 1 })) {
       ctx.fillStyle = pal.WALL_TOP;
       ctx.save();
@@ -593,6 +600,31 @@ export class GBASpriteRenderer {
     }
   }
 
+  static drawCastleFloorLight(ctx: CanvasRenderingContext2D, grid: readonly (readonly string[])[], size: number) {
+    for (const column of [3, 7]) {
+      this.drawWarmLight(ctx, (column + 0.5) * size, 0, size * 2.3, 0.22);
+    }
+
+    // The light comes from above-left; walls cast short shadows onto nearby floor.
+    const shadowSteps = ['rgba(18, 25, 45, 0.26)', 'rgba(18, 25, 45, 0.14)', 'rgba(18, 25, 45, 0.06)'];
+    const band = Math.max(1, Math.round(size / 10));
+    for (let row = 0; row < grid.length; row++) {
+      for (let col = 0; col < grid[row].length; col++) {
+        const tile = grid[row][col];
+        if (tile !== 'EMPTY') continue;
+        const fromNorth = row === 0 || grid[row - 1]?.[col] === 'WALL';
+        const fromWest = col === 0 || grid[row][col - 1] === 'WALL';
+        if (!fromNorth && !fromWest) continue;
+        shadowSteps.forEach((color, index) => {
+          ctx.fillStyle = color;
+          const offset = index * band;
+          if (fromNorth) ctx.fillRect(col * size, row * size + offset, size, band);
+          if (fromWest) ctx.fillRect(col * size + offset, row * size, band, size);
+        });
+      }
+    }
+  }
+
   private static drawWarmLight(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, strength: number) {
     const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
     glow.addColorStop(0, `rgba(255, 171, 64, ${strength})`);
@@ -617,7 +649,7 @@ export class GBASpriteRenderer {
 
     const floatY = Math.sin(time * 5 + heart.x + heart.y) * (u * 1.1);
 
-    this.drawWarmLight(ctx, x + size / 2, y + size / 2 + floatY, size * 0.75, 0.34);
+    this.drawWarmLight(ctx, x + size / 2, y + size / 2 + floatY, size * 0.68, 0.22);
 
     // Cyan glow if the heart grants magic shots
     if (heart.shotsGranted > 0) {
@@ -654,7 +686,10 @@ export class GBASpriteRenderer {
 
     this.drawShadow(ctx, x + size / 2, y + u * 14, u * 6.4, u * 2.6);
 
-    if (theme === 'CASTLE' && this.drawSpriteCentered(ctx, 'CASTLE_BLOCK', x, y, size)) return;
+    if (theme === 'CASTLE') {
+      this.drawShadow(ctx, x + size * 0.53, y + u * 14, u * 5.4, u * 1.35);
+      if (this.drawSpriteCentered(ctx, 'CASTLE_BLOCK', x, y, size, { offsetY: -u * 0.45 })) return;
+    }
 
     // Pushable crate with an inlaid jewel.
     if (this.drawSpriteCentered(ctx, 'CRATE_BLOCK', x, y, size, { scale: 0.94 })) {
@@ -676,7 +711,8 @@ export class GBASpriteRenderer {
 
     const closedSprite = theme === 'CASTLE' ? 'CASTLE_CHEST_CLOSED' : 'CHEST_CLOSED';
     const openSprite = theme === 'CASTLE' ? 'CASTLE_CHEST_OPEN' : 'CHEST_OPEN';
-    if (!chest.isCollected) this.drawWarmLight(ctx, x + size / 2, y + size / 2, size, chest.isOpen ? 0.42 : 0.22);
+    if (theme === 'CASTLE') this.drawShadow(ctx, x + size / 2, y + u * 14, u * 4.5, u * 1.25);
+    if (!chest.isCollected) this.drawWarmLight(ctx, x + size / 2, y + size / 2, size, chest.isOpen ? 0.42 : 0.12);
 
     if (!chest.isOpen) {
       if (this.drawSpriteCentered(ctx, closedSprite, x, y, size, { scale: 0.92 })) return;
@@ -717,50 +753,27 @@ export class GBASpriteRenderer {
     const u = size / 16;
 
     this.drawShadow(ctx, x + size / 2, y + u * 14.2, u * 5.8, u * 2.4);
+    this.drawShadow(ctx, x + size / 2, y + u * 14.2, u * 3.8, u * 1.2);
 
     const pose = player.isPushing ? 'push' : player.isMoving ? 'walk' : 'idle';
     const heroKey = spriteAtlas.getHeroAnimationKey(
       heroSkin, player.dir, pose, player.moveProgress, player.isDead ? 0 : time,
     );
-    const flipX = heroSkin === 'BLUE_HERO' && player.dir === 'RIGHT';
 
     if (player.isDead) {
       this.drawSpriteCentered(ctx, heroKey, x, y, size, {
         scale: 0.9,
         rotation: Math.PI,
-        alpha: 0.75,
-        flipX
+        alpha: 0.75
       });
       return;
     }
 
-    // Lively bobbing / breathing + victory hop!
-    const bob = player.isVictory
-      ? -Math.abs(Math.sin(time * 10)) * (u * 4)
-      : heroSkin === 'BLUE_HERO' ? Math.sin(time * (player.isMoving ? 14 : 4.5)) * (u * 0.9) : 0;
-
-    const scale = 0.96;
-
-    if (this.drawSpriteCentered(ctx, heroKey, x, y, size, { scale, offsetY: bob - u * 0.5, flipX })) {
-      // Subtle directional facing indicator pip on the ground so player always knows aim direction
-      let indX = x + size / 2;
-      let indY = y + size / 2;
-      if (player.dir === 'UP') indY -= u * 7.5;
-      else if (player.dir === 'DOWN') indY += u * 7.5;
-      else if (player.dir === 'LEFT') indX -= u * 7.5;
-      else if (player.dir === 'RIGHT') indX += u * 7.5;
-
-      ctx.save();
-      ctx.fillStyle = '#ffe18d';
-      ctx.strokeStyle = this.PALETTES.OUTLINE;
-      ctx.lineWidth = u * 0.8;
-      ctx.beginPath();
-      ctx.arc(indX, indY, u * 1.4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-      return;
-    }
+    const hop = player.isVictory ? -Math.abs(Math.sin(time * 10)) * (u * 4) : 0;
+    const scale = 1.12;
+    // The feet line is at y=38 in each 40-pixel atlas frame.
+    const feetOffset = u * 14.2 - size / 2 - Math.round(size * scale) * (38 / 40 - 0.5);
+    if (this.drawSpriteCentered(ctx, heroKey, x, y, size, { scale, offsetY: feetOffset + hop })) return;
 
     // Fallback
     ctx.fillStyle = '#71ddee';
@@ -857,11 +870,13 @@ export class GBASpriteRenderer {
       }
 
       case 'MEDUSA': {
+        this.drawShadow(ctx, x + size / 2, y + u * 14.5, u * 5.4, u * 2);
         this.drawSpriteCentered(ctx, 'MEDUSA_EYE', x, y, size, { scale: 0.96 });
         break;
       }
 
       case 'DON_MEDUSA': {
+        this.drawShadow(ctx, x + size / 2, y + u * 14.5, u * 5, u * 1.8);
         const hover = Math.sin(time * 6) * (u * 1.5);
         this.drawSpriteCentered(ctx, 'DON_MEDUSA', x, y, size, { scale: 0.98, offsetY: hover });
         break;
@@ -1048,12 +1063,20 @@ export class GBASpriteRenderer {
       ctx.lineTo(endX, endY);
       ctx.stroke();
 
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = '#fff0ee';
       ctx.lineWidth = u * 1.8;
       ctx.beginPath();
       ctx.moveTo(startX, startY);
       ctx.lineTo(endX, endY);
       ctx.stroke();
+
+      // Mark the source only once the engine has emitted a beam.
+      ctx.fillStyle = '#9e263d';
+      ctx.fillRect(startX - u * 2.5, startY - u * 2.5, u * 5, u * 5);
+      ctx.fillStyle = '#ff6577';
+      ctx.fillRect(startX - u * 1.5, startY - u * 1.5, u * 3, u * 3);
+      ctx.fillStyle = '#fff0ee';
+      ctx.fillRect(startX - u * 0.5, startY - u * 0.5, u, u);
     }
     ctx.restore();
   }
