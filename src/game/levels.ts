@@ -107,20 +107,20 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     worldName: 'O Castelo Esmeralda',
     name: 'A Balsa do Fosso',
     subtitle: 'Magia de Ovos e Rios',
-    hint: 'Pegue o coração azul para ganhar 2 tiros. Transforme o Snakey em ovo e empurre-o na água para atravessar!',
+    hint: 'Pegue o coração azul, transforme o Snakey em ovo e empurre-o para o fosso pela abertura central.',
     theme: 'CASTLE',
     grid: gridFromAscii([
-      '...........',
-      '...........',
-      '...T...T...',
-      '...........',
+      '####...####',
+      '###.....###',
+      '#.........#',
+      '##.##.##.##',
       '~~~~~~~~~~~',
-      '...........',
-      '...........',
-      '...........',
-      '..T.....T..',
-      '...........',
-      '...........'
+      '##.##.##.##',
+      '#.........#',
+      '#.........#',
+      '#.T.....T.#',
+      '###.....###',
+      '####...####'
     ]),
     exitDoor: { x: 5, y: -1 },
     chest: { x: 5, y: 1 },
@@ -146,20 +146,20 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     worldName: 'O Castelo Esmeralda',
     name: 'O Sono dos Dragões',
     subtitle: 'Golg Direcional',
-    hint: 'Dragões Golg acordam no último coração e cospem bolas de fogo apenas para onde olham. Bloqueie-os antes!',
+    hint: 'Os Golg acordam no último coração e lançam fogo para baixo. Fique fora das colunas deles ou use os blocos como escudo.',
     theme: 'CASTLE',
     grid: gridFromAscii([
-      '...........',
-      '...........',
-      '...........',
-      '...R...R...',
-      '...........',
-      '...........',
-      '...........',
-      '...R...R...',
-      '...........',
-      '...........',
-      '...........'
+      '####...####',
+      '#.........#',
+      '#..#...#..#',
+      '#..R...R..#',
+      '##.......##',
+      '#.........#',
+      '#.##...##.#',
+      '#.....#...#',
+      '#.........#',
+      '#.........#',
+      '####...####'
     ]),
     exitDoor: { x: 5, y: -1 },
     chest: { x: 5, y: 1 },
@@ -170,8 +170,8 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
       { x: 9, y: 9, shots: 0 }
     ],
     emeralds: [
-      { x: 2, y: 6 },
-      { x: 8, y: 6 }
+      { x: 2, y: 5 },
+      { x: 8, y: 5 }
     ],
     enemies: [
       { type: 'GOLG', x: 2, y: 3, dir: 'DOWN' },
@@ -188,20 +188,20 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     worldName: 'O Castelo Esmeralda',
     name: 'A Galeria dos Espelhos',
     subtitle: 'Fogo Cruzado',
-    hint: 'Atenção: árvores NÃO bloqueiam o raio da Medusa! Use os 2 blocos de baixo para proteger a passagem central e os de cima para bloquear as colunas laterais.',
+    hint: 'Recolha os corações nas alas laterais. No corredor central, empurre os dois blocos de baixo para a linha das Medusas antes de atravessar.',
     theme: 'CASTLE',
     grid: gridFromAscii([
-      '...........',
-      '...........',
-      '..#.....#..',
-      '..#T...T#..',
-      '..#.....#..',
-      '..#.....#..',
-      '..#.....#..',
-      '..#.....#..',
-      '..#.....#..',
-      '...........',
-      '...........'
+      '####...####',
+      '#.........#',
+      '#.#.....#.#',
+      '#.#T...T#.#',
+      '#.#.....#.#',
+      '#.#.....#.#',
+      '#.#.....#.#',
+      '#.#.....#.#',
+      '#.#.....#.#',
+      '#.........#',
+      '####...####'
     ]),
     exitDoor: { x: 5, y: -1 },
     chest: { x: 5, y: 1 },
@@ -211,10 +211,8 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
       { x: 5, y: 8, shots: 0 }
     ],
     emeralds: [
-      { x: 4, y: 4 },
-      { x: 6, y: 4 },
-      { x: 4, y: 7 },
-      { x: 6, y: 7 }
+      { x: 4, y: 6 },
+      { x: 6, y: 6 }
     ],
     enemies: [
       { type: 'MEDUSA', x: 3, y: 5 },
@@ -231,20 +229,20 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     worldName: 'O Castelo Esmeralda',
     name: 'O Santuário da Grama',
     subtitle: 'Crânios e Grama Segura',
-    hint: 'Inimigos NÃO podem pisar na grama verde! Use a grama como abrigo seguro após acordar os Crânios.',
+    hint: 'Pegue primeiro os corações nas duas alas. Use a trilha de grama para chegar ao baú quando as caveiras acordarem.',
     theme: 'CASTLE',
     grid: gridFromAscii([
-      '...........',
-      '....GGG....',
-      '....GGG....',
-      '...#...#...',
-      '....GGG....',
-      '....GGG....',
-      '...#...#...',
-      '...........',
-      '...........',
-      '...........',
-      '...........'
+      '####...####',
+      '####GGG####',
+      '#....G....#',
+      '#.##GGG##.#',
+      '#....G....#',
+      '#....G....#',
+      '#.##GGG##.#',
+      '#....G....#',
+      '#....G....#',
+      '#....G....#',
+      '####...####'
     ]),
     exitDoor: { x: 5, y: -1 },
     chest: { x: 5, y: 2 },
@@ -272,36 +270,36 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     worldName: 'O Castelo Esmeralda',
     name: 'O Martelo do Ferreiro',
     subtitle: 'Poder Especial: Martelo',
-    hint: 'Pegue 2 corações para liberar o MARTELO (tecla C ou botão B). Vire para a rocha no meio e quebre-a!',
+    hint: 'Reúna os dois corações da oficina e use o martelo (C ou B) para abrir a passagem central até o cofre.',
     theme: 'CASTLE',
     specialPower: { type: 'HAMMER', heartsNeeded: 2 },
     grid: gridFromAscii([
-      '...........',
-      '...........',
-      '...........',
-      '..###R###..',
-      '...........',
-      '...........',
-      '..##...##..',
-      '...........',
-      '...........',
-      '...........',
-      '...........'
+      '####...####',
+      '#.........#',
+      '#...#.....#',
+      '#.........#',
+      '#####R#####',
+      '#.........#',
+      '#.##...##.#',
+      '#.........#',
+      '###.....###',
+      '###.....###',
+      '####...####'
     ]),
     exitDoor: { x: 5, y: -1 },
     chest: { x: 5, y: 1 },
     hearts: [
       { x: 2, y: 7, shots: 2 },
       { x: 8, y: 7, shots: 0 },
-      { x: 2, y: 1, shots: 0 }
+      { x: 2, y: 2, shots: 0 }
     ],
     emeralds: [
       { x: 3, y: 5 },
       { x: 7, y: 5 }
     ],
     enemies: [
-      { type: 'SNAKEY', x: 5, y: 5, dir: 'LEFT' },
-      { type: 'GOLG', x: 9, y: 1, dir: 'LEFT' }
+      { type: 'SNAKEY', x: 4, y: 5, dir: 'LEFT' },
+      { type: 'GOLG', x: 9, y: 1, dir: 'DOWN' }
     ],
     playerStart: { x: 5, y: 9, dir: 'UP' }
   },
@@ -314,20 +312,20 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     worldName: 'O Castelo Esmeralda',
     name: 'As Dunas do Tatu',
     subtitle: 'Areia Lenta e Alma',
-    hint: 'A areia reduz sua velocidade! Não fique alinhado com o Alma sobre a areia — use blocos ou magia para travá-lo.',
+    hint: 'Contorne o salão pelas laterais ou proteja-se na grama. A areia desacelera o Guardião e o Alma rola quando encontra uma linha livre.',
     theme: 'CASTLE',
     grid: gridFromAscii([
-      '...........',
-      '...........',
-      '...........',
-      '...#SSS#...',
-      '....SSS....',
-      '...........',
-      '...#SSS#...',
-      '....GGG....',
-      '...........',
-      '...........',
-      '...........'
+      '####...####',
+      '#.........#',
+      '#.........#',
+      '#.##SSS##.#',
+      '#...SSS...#',
+      '#G.......G#',
+      '#.##SSS##.#',
+      '#....G....#',
+      '#....G....#',
+      '###.....###',
+      '####...####'
     ]),
     exitDoor: { x: 5, y: -1 },
     chest: { x: 5, y: 1 },
@@ -354,21 +352,21 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     worldName: 'O Castelo Esmeralda',
     name: 'A Ponte da Don Medusa',
     subtitle: 'Poder Especial: Ponte',
-    hint: 'Pegue 2 corações para liberar a PONTE (tecla C ou botão B). Construa a ponte sobre a água e passe pela Don Medusa!',
+    hint: 'Recolha os corações do lado sul e crie uma ponte (C ou B). Atravesse pelo centro, usando os muros para interromper a visão da Don Medusa.',
     theme: 'CASTLE',
     specialPower: { type: 'BRIDGE', heartsNeeded: 2 },
     grid: gridFromAscii([
-      '...........',
-      '...........',
-      '...........',
-      '...........',
+      '####...####',
+      '#.........#',
+      '#.....#####',
+      '##.##.#...#',
       '~~~~~~~~~~~',
-      '...........',
-      '...........',
-      '..#.....#..',
-      '...........',
-      '...........',
-      '...........'
+      '#.....#...#',
+      '#.........#',
+      '#.#.....#.#',
+      '#.........#',
+      '###.....###',
+      '####...####'
     ]),
     exitDoor: { x: 5, y: -1 },
     chest: { x: 5, y: 1 },
@@ -379,11 +377,10 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     ],
     emeralds: [
       { x: 4, y: 6 },
-      { x: 6, y: 6 },
-      { x: 5, y: 2 }
+      { x: 6, y: 6 }
     ],
     enemies: [
-      { type: 'DON_MEDUSA', x: 2, y: 3, dir: 'RIGHT', patrolMin: 1, patrolMax: 9, patrolAxis: 'X', patrolSpeed: 1.3 }
+      { type: 'DON_MEDUSA', x: 7, y: 3, dir: 'RIGHT', patrolMin: 7, patrolMax: 9, patrolAxis: 'X', patrolSpeed: 1.3 }
     ],
     playerStart: { x: 5, y: 9, dir: 'UP' }
   },
@@ -396,21 +393,21 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     worldName: 'O Castelo Esmeralda',
     name: 'A Sala do Trono Real',
     subtitle: 'Leeper & Rotação de Seta',
-    hint: 'O Leeper dorme permanentemente ao encostar em você — use-o para bloquear a Medusa! Gire a seta com o poder (C/B)!',
+    hint: 'O bloco protege o centro do raio da Medusa. Pegue dois corações e gire a seta (C ou B) para abrir o caminho ao trono. Evite ficar encurralado pelo Leeper.',
     theme: 'CASTLE',
     specialPower: { type: 'ARROW_ROTATE', heartsNeeded: 2 },
     grid: gridFromAscii([
-      '...........',
-      '...........',
-      '..#.....#..',
-      '..###v###..',
-      '...........',
-      '...........',
-      '..#..G..#..',
-      '...........',
-      '..#.....#..',
-      '...........',
-      '...........'
+      '###.....###',
+      '#.......#.#',
+      '#.........#',
+      '#####v#####',
+      '#.........#',
+      '#.#.....#.#',
+      '#....G....#',
+      '#.........#',
+      '#.##...##.#',
+      '#.........#',
+      '####...####'
     ]),
     exitDoor: { x: 5, y: -1 },
     chest: { x: 5, y: 1 },
@@ -420,12 +417,12 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
       { x: 5, y: 7, shots: 0 }
     ],
     emeralds: [
-      { x: 4, y: 5 },
+      { x: 4, y: 4 },
       { x: 6, y: 5 }
     ],
     enemies: [
       { type: 'MEDUSA', x: 2, y: 4 },
-      { type: 'LEEPER', x: 8, y: 5, dir: 'LEFT' },
+      { type: 'LEEPER', x: 7, y: 5, dir: 'LEFT' },
       { type: 'GOLG', x: 9, y: 1, dir: 'LEFT' }
     ],
     playerStart: { x: 5, y: 9, dir: 'UP' }

@@ -27,6 +27,8 @@ export type SpriteKey =
   | 'GOLG_DRAGON'
   | 'GOLG_FIRE'
   | 'MEDUSA_EYE'
+  | `M1_MEDUSA_FRAME_${number}`
+  | `M1_MEDUSA_HALO_${number}`
   | 'DON_MEDUSA'
   | 'SKULL'
   | 'ALMA'
@@ -70,6 +72,8 @@ export type SpriteKey =
 const PACK_PATH = '/assets/pixel-art-top-down';
 const SHEETS = {
   castle: '/assets/castle-night/tiles.png',
+  medusa: '/assets/castle-night/medusa-m1-atlas.png',
+  medusaHalo: '/assets/castle-night/medusa-m1-halo.png',
   legacy1: '/assets/aistudio/preview-part-1_27c91dfd.png',
   legacy2: '/assets/aistudio/preview-part-2_07e6561b.png',
   player: `${PACK_PATH}/player.png`,
@@ -158,7 +162,16 @@ const CASTLE_RECTS = Object.fromEntries(CASTLE_SPRITES.map((key, i) => [
   key, { sheet: 'castle', x: i % 7 * 48, y: Math.floor(i / 7) * 48, w: 48, h: 48 },
 ])) as Record<typeof CASTLE_SPRITES[number], SpriteRect>;
 
+const MEDUSA_FRAMES: Partial<Record<SpriteKey, SpriteRect>> = {};
+for (let column = 0; column < 4; column++) {
+  const rect = { x: column * 48, y: 0, w: 48, h: 48 };
+  MEDUSA_FRAMES[`M1_MEDUSA_FRAME_${column}`] = { ...rect, sheet: 'medusa' };
+  MEDUSA_FRAMES[`M1_MEDUSA_FRAME_${column + 4}`] = { ...rect, y: 48, sheet: 'medusa' };
+  MEDUSA_FRAMES[`M1_MEDUSA_HALO_${column}`] = { ...rect, sheet: 'medusaHalo' };
+}
+
 const SPRITE_RECTS: Partial<Record<SpriteKey, SpriteRect>> = {
+  ...MEDUSA_FRAMES,
   ...HERO_FRAMES,
   ...CASTLE_RECTS,
   HERO_BLUE: { sheet: 'heroiAzul', x: 0, y: 0, w: 40, h: 40 },

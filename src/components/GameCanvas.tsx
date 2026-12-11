@@ -255,9 +255,15 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, her
         GBASpriteRenderer.drawEmeraldFramer(ctx, e, TILE_SIZE, theme);
       });
 
+      // Draw the courtyard beam behind the Medusa so it does not cover her eyes.
+      const courtyardBeam = illustratedCourtyard && laserBeam?.sourceType === 'MEDUSA' && laserBeam.active ? laserBeam : null;
+      if (courtyardBeam) GBASpriteRenderer.drawLaser(ctx, courtyardBeam, TILE_SIZE);
+
       // 7. Draw Land Enemies & Sleeping Leepers
       enemies.forEach(en => {
         if (!(en.isEgg && en.isInWater)) {
+          if (illustratedCourtyard && en.type === 'MEDUSA' &&
+              GBASpriteRenderer.drawM1Medusa(ctx, en, TILE_SIZE, time, courtyardBeam)) return;
           GBASpriteRenderer.drawEnemy(ctx, en, TILE_SIZE, time);
         }
       });
@@ -276,7 +282,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, her
       });
 
       // 11. Draw Medusa Laser Beams
-      if (laserBeam && laserBeam.active) {
+      if (laserBeam?.active && !courtyardBeam) {
         GBASpriteRenderer.drawLaser(ctx, laserBeam, TILE_SIZE);
       }
 
