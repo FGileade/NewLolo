@@ -45,7 +45,6 @@ export interface UseGameEngineOptions {
   keyboardBlocked?: boolean;
   onPauseShortcut?: () => void;
   onMuteShortcut?: () => void;
-  onRestartShortcut?: () => void;
 }
 
 function readSavedProgress(): { unlockedLevel: number; highScore: number } {
@@ -191,8 +190,6 @@ export function useGameEngine(options?: UseGameEngineOptions) {
   onPauseShortcutRef.current = options?.onPauseShortcut;
   const onMuteShortcutRef = useRef<(() => void) | undefined>(options?.onMuteShortcut);
   onMuteShortcutRef.current = options?.onMuteShortcut;
-  const onRestartShortcutRef = useRef<(() => void) | undefined>(options?.onRestartShortcut);
-  onRestartShortcutRef.current = options?.onRestartShortcut;
 
   // Live 60fps mutable state read directly by GameCanvas
   const liveRef = useRef<LiveRenderState>(buildLiveState(LEVELS[0], 5, 0));
@@ -734,99 +731,13 @@ export function useGameEngine(options?: UseGameEngineOptions) {
       return;
     }
 
-    // 7. Pushable Emerald Framer block
-    const emerald = s.emeralds.find(e => e.x === nx && e.y === ny);
-    if (emerald) {
-      const bx = nx + dx;
-      const by = ny + dy;
-      if (!canPushTarget(s, bx, by, dir, false)) {
-        return;
-      }
-      pushHistory();
-      sound.playPush();
-      const oldEx = emerald.x;
-      const oldEy = emerald.y;
-      emerald.x = bx;
-      emerald.y = by;
-      emerald.renderX = oldEx;
-      emerald.renderY = oldEy;
+    if (s.emeralds.some(block => block.x === nx && block.y === ny)) return;
 
-      activePushRef.current = {
-        kind: 'EMERALD',
-        id: emerald.id,
-        fromX: oldEx,
-        fromY: oldEy,
-        toX: bx,
-        toY: by
-      };
-
-      s.player.fromX = px;
-      s.player.fromY = py;
-      s.player.x = nx;
-      s.player.y = ny;
-      s.player.targetX = nx;
-      s.player.targetY = ny;
-      s.player.isMoving = true;
-      s.player.moveProgress = 0;
-      s.player.isPushing = true;
-      s.player.moveDuration = currTile === 'SAND' || destTile === 'SAND' ? 235 : 145;
-      checkTileInteractions(nx, ny);
-      return;
-    }
-
-    // 8. Enemy collision / Pushable Land Egg / Sleeping Leeper
     const enemy = s.enemies.find(
       en => !en.isFlownAway && !en.vanished && !en.isInWater && en.x === nx && en.y === ny
     );
     if (enemy) {
-      if (enemy.isEgg) {
-        // Push Egg on land (or push into WATER to create a floating raft!)
-        const bx = nx + dx;
-        const by = ny + dy;
-        if (!canPushTarget(s, bx, by, dir, true)) {
-          return;
-        }
-        pushHistory();
-        const pushIntoWater = s.grid[by][bx] === 'WATER';
-        if (pushIntoWater) {
-          sound.playEggSplash();
-          enemy.isInWater = true;
-          enemy.waterTimer = 9000; // 9 seconds floating raft
-          enemy.eggTimer = undefined;
-          enemy.eggWobble = false;
-        } else {
-          sound.playPush();
-        }
-
-        const oldEx = enemy.x;
-        const oldEy = enemy.y;
-        enemy.x = bx;
-        enemy.y = by;
-        enemy.renderX = oldEx;
-        enemy.renderY = oldEy;
-
-        activePushRef.current = {
-          kind: 'EGG',
-          id: enemy.id,
-          fromX: oldEx,
-          fromY: oldEy,
-          toX: bx,
-          toY: by
-        };
-
-        s.player.fromX = px;
-        s.player.fromY = py;
-        s.player.x = nx;
-        s.player.y = ny;
-        s.player.targetX = nx;
-        s.player.targetY = ny;
-        s.player.isMoving = true;
-        s.player.moveProgress = 0;
-        s.player.isPushing = true;
-        s.player.moveDuration = currTile === 'SAND' || destTile === 'SAND' ? 235 : 145;
-        checkTileInteractions(nx, ny);
-        return;
-      }
+      if (enemy.isEgg) return;
 
       // Sleeping Leeper acts as an immovable solid wall!
       if (enemy.isSleepingObstacle) {
@@ -873,6 +784,79 @@ export function useGameEngine(options?: UseGameEngineOptions) {
 
     checkTileInteractions(nx, ny);
   }, [checkTileInteractions, pushHistory, triggerDeath, triggerVictory]);
+
+  const moveObject = useCallback((pull: boolean) => {
+    const s = liveRef.current;
+    const player = s.player;
+    if (screenRef.current !== 'PLAYING' || player.isDead || player.isVictory || player.isMoving) return;
+
+    const { dir, x, y } = player;
+    const { dx, dy } = DIR_DELTA[dir];
+    const frontX = x + dx;
+    const frontY = y + dy;
+    const block = s.emeralds.find(item => item.x === frontX && item.y === frontY);
+    const egg = s.enemies.find(item => item.x === frontX && item.y === frontY &&
+      item.isEgg && !item.isInWater && !item.isFlownAway && !item.vanished);
+    const object = block ?? egg;
+    if (!object) return;
+
+    const travel = pull ? ({ UP: 'DOWN', DOWN: 'UP', LEFT: 'RIGHT', RIGHT: 'LEFT' } as const)[dir] : dir;
+    const step = DIR_DELTA[travel];
+    const nextX = x + step.dx;
+    const nextY = y + step.dy;
+    const objectX = frontX + step.dx;
+    const objectY = frontY + step.dy;
+    const currentTile = s.grid[y][x];
+    const nextTile = s.grid[nextY]?.[nextX];
+    const objectTile = s.grid[frontY]?.[frontX];
+    if (!nextTile || !objectTile || isArrowBlocking(currentTile, travel) ||
+        isArrowBlocking(nextTile, travel) || isArrowBlocking(objectTile, travel)) return;
+    if (!canPushTarget(s, objectX, objectY, travel, Boolean(egg) && !pull)) return;
+
+    if (pull && (
+      nextTile === 'WALL' || nextTile === 'ROCK' || nextTile === 'TREE' ||
+      nextTile === 'LAVA' || nextTile === 'WATER' ||
+      (s.chest.x === nextX && s.chest.y === nextY && !s.chest.isOpen) ||
+      s.emeralds.some(item => item.x === nextX && item.y === nextY) ||
+      s.enemies.some(item => !item.isFlownAway && !item.vanished && item.x === nextX && item.y === nextY)
+    )) return;
+
+    pushHistory();
+    if (egg && s.grid[objectY][objectX] === 'WATER') {
+      sound.playEggSplash();
+      egg.isInWater = true;
+      egg.waterTimer = 9000;
+      egg.eggTimer = undefined;
+      egg.eggWobble = false;
+    } else {
+      sound.playPush();
+    }
+
+    activePushRef.current = {
+      kind: block ? 'EMERALD' : 'EGG',
+      id: object.id,
+      fromX: frontX,
+      fromY: frontY,
+      toX: objectX,
+      toY: objectY,
+    };
+    object.x = objectX;
+    object.y = objectY;
+    object.renderX = frontX;
+    object.renderY = frontY;
+    bufferedDirRef.current = null;
+    player.fromX = x;
+    player.fromY = y;
+    player.x = player.targetX = nextX;
+    player.y = player.targetY = nextY;
+    player.isMoving = player.isPushing = true;
+    player.moveProgress = 0;
+    player.moveDuration = currentTile === 'SAND' || nextTile === 'SAND' ? 235 : 145;
+    checkTileInteractions(nextX, nextY);
+  }, [checkTileInteractions, pushHistory]);
+
+  const pushObject = useCallback(() => moveObject(false), [moveObject]);
+  const pullObject = useCallback(() => moveObject(true), [moveObject]);
 
   // Public move handler (handles single-step throttle + crisp input buffering)
   const movePlayer = useCallback((dir: Direction) => {
@@ -1579,14 +1563,10 @@ export function useGameEngine(options?: UseGameEngineOptions) {
       else if (key === 'arrowdown' || key === 's') movePlayer('DOWN');
       else if (key === 'arrowleft' || key === 'a') movePlayer('LEFT');
       else if (key === 'arrowright' || key === 'd') movePlayer('RIGHT');
-      else if (key === 'z' || key === ' ' || key === 'enter') shootMagic();
-      else if (key === 'c' || key === 'e') useSpecialPower();
-      else if (key === 'x' || key === 'r') {
-        if (e.repeat) return;
-        if (onRestartShortcutRef.current) onRestartShortcutRef.current();
-        else resetRoom();
-      }
-      else if (key === 'u' || key === 'backspace') undo();
+      else if (key === 'z' && !e.repeat) pushObject();
+      else if (key === 'x' && !e.repeat) pullObject();
+      else if (key === 'q' && !e.repeat) shootMagic();
+      else if (key === 'e' && !e.repeat) useSpecialPower();
       else if (key === 'escape' || key === 'p') {
         e.preventDefault();
         if (e.repeat) return;
@@ -1602,7 +1582,7 @@ export function useGameEngine(options?: UseGameEngineOptions) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [movePlayer, shootMagic, useSpecialPower, resetRoom, undo, setScreen]);
+  }, [movePlayer, pushObject, pullObject, shootMagic, useSpecialPower, setScreen]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -1625,6 +1605,8 @@ export function useGameEngine(options?: UseGameEngineOptions) {
     player: hudState.player,
     hearts: hudState.hearts,
     movePlayer,
+    pushObject,
+    pullObject,
     shootMagic,
     useSpecialPower,
     resetRoom,

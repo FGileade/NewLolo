@@ -270,7 +270,7 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     worldName: 'O Castelo Esmeralda',
     name: 'O Martelo do Ferreiro',
     subtitle: 'Poder Especial: Martelo',
-    hint: 'Reúna os dois corações da oficina e use o martelo (C ou B) para abrir a passagem central até o cofre.',
+    hint: 'Reúna os dois corações da oficina e use o martelo (R ou E) para abrir a passagem central até o cofre.',
     theme: 'CASTLE',
     specialPower: { type: 'HAMMER', heartsNeeded: 2 },
     grid: gridFromAscii([
@@ -352,7 +352,7 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     worldName: 'O Castelo Esmeralda',
     name: 'A Ponte da Don Medusa',
     subtitle: 'Poder Especial: Ponte',
-    hint: 'Recolha os corações do lado sul e crie uma ponte (C ou B). Atravesse pelo centro, usando os muros para interromper a visão da Don Medusa.',
+    hint: 'Recolha os corações do lado sul e crie uma ponte (R ou E). Atravesse pelo centro, usando os muros para interromper a visão da Don Medusa.',
     theme: 'CASTLE',
     specialPower: { type: 'BRIDGE', heartsNeeded: 2 },
     grid: gridFromAscii([
@@ -393,7 +393,7 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     worldName: 'O Castelo Esmeralda',
     name: 'A Sala do Trono Real',
     subtitle: 'Leeper & Rotação de Seta',
-    hint: 'O bloco protege o centro do raio da Medusa. Pegue dois corações e gire a seta (C ou B) para abrir o caminho ao trono. Evite ficar encurralado pelo Leeper.',
+    hint: 'O bloco protege o centro do raio da Medusa. Pegue dois corações e gire a seta (R ou E) para abrir o caminho ao trono. Evite ficar encurralado pelo Leeper.',
     theme: 'CASTLE',
     specialPower: { type: 'ARROW_ROTATE', heartsNeeded: 2 },
     grid: gridFromAscii([
@@ -510,7 +510,7 @@ const WORLD_2_TEMPLATES: BlueprintTemplate[] = [
   {
     namePrefix: 'Canais de Esmeralda',
     subtitle: 'Poder Especial: Ponte',
-    hint: 'Colete 2 corações para liberar a PONTE (C/B) e construa passagem sobre o segundo canal.',
+    hint: 'Colete 2 corações para liberar a PONTE (R/E) e construa passagem sobre o segundo canal.',
     specialPower: { type: 'BRIDGE', heartsNeeded: 2 },
     ascii: [
       '...........',
@@ -573,7 +573,7 @@ const WORLD_2_TEMPLATES: BlueprintTemplate[] = [
   {
     namePrefix: 'Portão das Flores',
     subtitle: 'Poder Especial: Martelo',
-    hint: 'Quebre a rocha central com o MARTELO (C/B) após coletar 2 corações e desvie da Don Medusa!',
+    hint: 'Quebre a rocha central com o MARTELO (R/E) após coletar 2 corações e desvie da Don Medusa!',
     specialPower: { type: 'HAMMER', heartsNeeded: 2 },
     ascii: [
       '...........',
@@ -608,7 +608,7 @@ const WORLD_3_TEMPLATES: BlueprintTemplate[] = [
   {
     namePrefix: 'Salão das Setas',
     subtitle: 'Poder: Girar Seta',
-    hint: 'As setas bloqueiam o sentido contrário! Colete 2 corações e use Girar Seta (C/B) para abrir retorno.',
+    hint: 'As setas bloqueiam o sentido contrário! Colete 2 corações e use Girar Seta (R/E) para abrir retorno.',
     specialPower: { type: 'ARROW_ROTATE', heartsNeeded: 2 },
     ascii: [
       '...........',
@@ -671,7 +671,7 @@ const WORLD_3_TEMPLATES: BlueprintTemplate[] = [
   {
     namePrefix: 'Lago Subterrâneo',
     subtitle: 'Martelo e Balsa',
-    hint: 'Empurre o ovo de Snakey no rio ou quebre a rocha da margem com o Martelo (C/B)!',
+    hint: 'Empurre o ovo de Snakey no rio ou quebre a rocha da margem com o Martelo (R/E)!',
     specialPower: { type: 'HAMMER', heartsNeeded: 2 },
     ascii: [
       '...........',
@@ -735,7 +735,7 @@ const WORLD_3_TEMPLATES: BlueprintTemplate[] = [
   {
     namePrefix: 'Ponte de Cristal',
     subtitle: 'Poder Especial: Ponte',
-    hint: 'Construa uma ponte com o poder (C/B) longe da linha de tiro da Don Medusa!',
+    hint: 'Construa uma ponte com o poder (R/E) longe da linha de tiro da Don Medusa!',
     specialPower: { type: 'BRIDGE', heartsNeeded: 2 },
     ascii: [
       '...........',
@@ -770,7 +770,7 @@ const WORLD_4_TEMPLATES: BlueprintTemplate[] = [
   {
     namePrefix: 'Fosso de Magma',
     subtitle: 'Lava e Ponte Mágica',
-    hint: 'A lava é letal para ovos! Colete 2 corações e use a PONTE (C/B) para cruzar o canal de magma.',
+    hint: 'A lava é letal para ovos! Colete 2 corações e use a PONTE (R/E) para cruzar o canal de magma.',
     specialPower: { type: 'BRIDGE', heartsNeeded: 2 },
     ascii: [
       '...........',
@@ -867,7 +867,7 @@ const WORLD_4_TEMPLATES: BlueprintTemplate[] = [
   {
     namePrefix: 'Caminho Solar',
     subtitle: 'Setas sobre Magma',
-    hint: 'Use Girar Seta (C/B) para inverter a passagem bloqueada e escapar do Leeper e dos Crânios!',
+    hint: 'Use Girar Seta (R/E) para inverter a passagem bloqueada e escapar do Leeper e dos Crânios!',
     specialPower: { type: 'ARROW_ROTATE', heartsNeeded: 2 },
     ascii: [
       '...........',
@@ -968,7 +968,7 @@ const WORLD_5_TEMPLATES: BlueprintTemplate[] = [
   {
     namePrefix: 'Fosso das Trevas',
     subtitle: 'Poder: Ponte Sombria',
-    hint: 'Construa a ponte com o poder (C/B) e sele o Alma ou Snakey para atravessar com segurança.',
+    hint: 'Construa a ponte com o poder (R/E) e sele o Alma ou Snakey para atravessar com segurança.',
     specialPower: { type: 'BRIDGE', heartsNeeded: 2 },
     ascii: [
       '...........',
@@ -1002,7 +1002,7 @@ const WORLD_5_TEMPLATES: BlueprintTemplate[] = [
   {
     namePrefix: 'Cidadela de Obsidiana',
     subtitle: 'Poder: Martelo Real',
-    hint: 'Quebre a rocha do cofre com o MARTELO (C/B) e proteja-se do fogo cruzado dos dragões!',
+    hint: 'Quebre a rocha do cofre com o MARTELO (R/E) e proteja-se do fogo cruzado dos dragões!',
     specialPower: { type: 'HAMMER', heartsNeeded: 3 },
     ascii: [
       '...........',
@@ -1037,7 +1037,7 @@ const WORLD_5_TEMPLATES: BlueprintTemplate[] = [
   {
     namePrefix: 'Salão dos Espinhos',
     subtitle: 'Poder: Girar Seta',
-    hint: 'Inverta a seta da câmara real com Girar Seta (C/B) depois de neutralizar a patrulha.',
+    hint: 'Inverta a seta da câmara real com Girar Seta (R/E) depois de neutralizar a patrulha.',
     specialPower: { type: 'ARROW_ROTATE', heartsNeeded: 2 },
     ascii: [
       '...........',
@@ -1071,7 +1071,7 @@ const WORLD_5_TEMPLATES: BlueprintTemplate[] = [
   {
     namePrefix: 'O Trono do Rei Egger',
     subtitle: 'Desafio Final da Torre',
-    hint: 'O desafio supremo! Combine blocos, grama segura, Martelo (C/B) e magia para libertar a Princesa!',
+    hint: 'O desafio supremo! Combine blocos, grama segura, Martelo (R/E) e magia para libertar a Princesa!',
     specialPower: { type: 'HAMMER', heartsNeeded: 3 },
     ascii: [
       '...........',

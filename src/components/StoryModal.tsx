@@ -39,7 +39,7 @@ export const StoryModal: React.FC<StoryModalProps> = ({
       {/* Controls Quick Reference */}
       <div className="p-2 bg-[#0b132b] border border-[#4a64b4]/50 rounded-lg flex flex-col gap-1 text-[10px] text-[#c7d6fa] leading-snug">
         <strong className="text-[#71ddee] text-[11px]">Controles</strong>
-        <p className="m-0">Direcional / Setas / WASD: mover · A / Z / Espaço: magia · B / C: poder especial ou reiniciar · L / U: desfazer · R / X: reiniciar · SELECT: dica · START: partida · MENU: config.</p>
+        <p className="m-0">Direcional / Setas / WASD: mover · A / Z: empurrar · B / X: puxar · L / Q: magia · R / E: poder especial · SELECT: dica · START: pausa, desfazer e reiniciar.</p>
       </div>
 
       {/* Core Mechanics */}
@@ -61,7 +61,7 @@ export const StoryModal: React.FC<StoryModalProps> = ({
           <div className="min-w-0">
             <strong className="text-[#71ddee] block">2. Ovos e Balsas</strong>
             <span className="text-[#c7d6fa]">
-              Use magia (A/Z) para selar inimigos em ovos. Empurre na água para cruzar antes de afundar.
+              Use magia (L/Q) para selar inimigos em ovos. Empurre na água para cruzar antes de afundar.
             </span>
           </div>
         </div>
@@ -71,7 +71,7 @@ export const StoryModal: React.FC<StoryModalProps> = ({
           <div className="min-w-0">
             <strong className="text-[#ffbc75] block">3. Poderes, Grama e Areia</strong>
             <span className="text-[#c7d6fa]">
-              Ative Martelo, Ponte ou Girar Seta com B/C. Grama protege de perseguidores; areia desacelera.
+              Ative Martelo, Ponte ou Girar Seta com R/E. Grama protege de perseguidores; areia desacelera.
             </span>
           </div>
         </div>

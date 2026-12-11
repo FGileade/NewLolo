@@ -6,6 +6,7 @@
  */
 
 import * as THREE from 'three';
+import { floorMaterial, terrainReady, terrainTile } from './terrainArt';
 import { EnemyType, WorldTheme } from './types';
 import { HeroSkin } from './spriteAtlas';
 
@@ -161,6 +162,7 @@ export interface DioramaTexturePack {
   lava: THREE.CanvasTexture;
   wood: THREE.CanvasTexture;
   arrow: THREE.CanvasTexture;
+  tree: THREE.CanvasTexture;
   dispose: () => void;
 }
 
@@ -413,7 +415,41 @@ export function createThemeTexturePack(theme: WorldTheme, maxAnisotropy: number)
     maxAnisotropy
   );
 
+  const tree = makeCanvasTexture(64, (ctx, size) => {
+    ctx.fillStyle = '#485237';
+    ctx.fillRect(size * 0.44, size * 0.52, size * 0.12, size * 0.40);
+    ctx.beginPath();
+    ctx.ellipse(size * 0.5, size * 0.4, size * 0.25, size * 0.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }, maxAnisotropy);
+  let disposed = false;
+  void terrainReady().then(loaded => {
+    if (!loaded || disposed) return;
+    const surfaces = [
+      [floor, floorMaterial(theme)], [wallTop, 'stone'], [wallSide, 'wall'],
+      [grass, 'grass'], [sand, 'earthAlternate'], [wood, 'wood'], [tree, 'tree'],
+    ] as const;
+    for (const [texture, material] of surfaces) {
+      const source = terrainTile(material, theme);
+      const canvas = texture.image as HTMLCanvasElement;
+      const ctx = canvas.getContext('2d');
+      if (!source || !ctx) continue;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+      if (texture === grass) {
+        ctx.strokeStyle = '#a6c54b';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, 1, canvas.width - 2, canvas.height - 2);
+      } else if (texture === sand) {
+        ctx.fillStyle = 'rgba(255, 218, 136, 0.35)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      texture.needsUpdate = true;
+    }
+  });
+
   return {
+    tree,
     floor,
     wallTop,
     wallSide,
@@ -424,6 +460,8 @@ export function createThemeTexturePack(theme: WorldTheme, maxAnisotropy: number)
     wood,
     arrow,
     dispose: () => {
+      disposed = true;
+      tree.dispose();
       floor.dispose();
       wallTop.dispose();
       wallSide.dispose();
@@ -852,7 +890,7 @@ export function createChestModel(): THREE.Group {
   return group;
 }
 
-export function createTreeModel(theme: WorldTheme): THREE.Group {
+export function createTreeModel(theme: WorldTheme, treeTexture: THREE.Texture): THREE.Group {
   const group = new THREE.Group();
   group.add(createContactShadow(0.42));
 
@@ -927,43 +965,21 @@ export function createTreeModel(theme: WorldTheme): THREE.Group {
     return group;
   }
 
-  // Lush ALBW Stylized Puffed Tree / Bush with crisp dark ink outlines
-  const trunkMat = makeMat({ color: 0x7d4c2a, roughness: 0.85 });
-  const leafDark = makeMat({ color: 0x3b8c32, roughness: 0.62 });
-  const leafBright = makeMat({ color: 0x79c93e, roughness: 0.52 });
-
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.42, 8), trunkMat);
-  trunk.position.y = 0.21;
-  trunk.castShadow = true;
-  addInkOutline(trunk, 0.022);
-  group.add(trunk);
-
-  const canopyOffsets: [number, number, number, number, boolean][] = [
-    [0, 0.66, 0, 0.36, true],
-    [-0.22, 0.54, 0.12, 0.26, false],
-    [0.22, 0.54, 0.1, 0.25, false],
-    [0, 0.56, -0.2, 0.26, false],
-    [0.06, 0.82, 0.06, 0.22, true]
-  ];
-  canopyOffsets.forEach(([cx, cy, cz, r, bright]) => {
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), bright ? leafBright : leafDark);
-    puff.position.set(cx, cy, cz);
-    puff.castShadow = true;
-    puff.receiveShadow = true;
-    addInkOutline(puff, 0.026);
-    group.add(puff);
-  });
+  const canopy = new THREE.Sprite(new THREE.SpriteMaterial({ map: treeTexture, alphaTest: 0.35 }));
+  canopy.position.y = 0.6;
+  canopy.scale.set(1.18, 1.18, 1);
+  group.add(canopy);
 
   return group;
 }
 
-export function createRockModel(theme: WorldTheme): THREE.Group {
+export function createRockModel(theme: WorldTheme, stoneTexture: THREE.Texture): THREE.Group {
   const group = new THREE.Group();
   group.add(createContactShadow(0.44));
 
   const baseColor =
     theme === 'CRYSTAL_CAVERN' ? 0x627482 : theme === 'SUN_TEMPLE' ? 0xb56b45 : theme === 'SHADOW_TOWER' ? 0x5c4766 : 0x998e84;
-  const rockMat = makeMat({ color: baseColor, roughness: 0.88, flatShading: true });
+  const rockMat = makeMat({ color: new THREE.Color(baseColor).lerp(new THREE.Color(0xffffff), 0.65), map: stoneTexture, roughness: 0.88, flatShading: true });
 
   const main = new THREE.Mesh(new THREE.DodecahedronGeometry(0.4, 0), rockMat);
   main.scale.set(1.05, 0.82, 0.96);

@@ -1,3 +1,4 @@
+import { TERRAIN_COLORS } from '../game/terrainArt';
 /**
  * ADVENTURES OF LOLO - GBA EDITION
  * Compact in-display World & Room Select panel (49 rooms across five worlds)
@@ -26,17 +27,18 @@ const CASTLE_CORRIDORS = [
 ];
 
 function ChamberThumbnail({ room }: { room: RoomDefinition }) {
+  const palette = TERRAIN_COLORS[room.theme];
   return (
     <svg viewBox="0 0 11 12" className="absolute inset-0 size-full" aria-hidden="true" shapeRendering="crispEdges">
       <rect width="11" height="12" fill="#382b21" />
       {room.grid.flatMap((row, y) => row.map((tile, x) => {
-        const color = tile === 'WALL' || tile === 'ROCK' ? '#696b71'
+        const color = tile === 'WALL' || tile === 'ROCK' ? palette.stone
           : tile === 'WATER' ? '#437a89'
           : tile === 'LAVA' ? '#a95039'
           : tile === 'GRASS' || tile === 'TREE' ? '#617943'
           : tile.startsWith('BRIDGE') ? '#bf9960'
           : tile.startsWith('ARROW') ? '#cab781'
-          : '#927049';
+          : palette.floor;
         return <rect key={y * 11 + x} x={x} y={y + 1} width="1" height="1" fill={color} />;
       }))}
       <rect x={room.exitDoor.x} y="0" width="1" height="1" fill="#ffe18d" />
