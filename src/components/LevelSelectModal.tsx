@@ -6,6 +6,7 @@
 import React, { useRef, useState } from 'react';
 import { Lock, Play, ChevronLeft, ChevronRight } from 'lucide-react';
 import { LEVELS } from '../game/levels';
+import type { RoomDefinition } from '../game/types';
 
 interface LevelSelectModalProps {
   unlockedLevel: number;
@@ -23,6 +24,25 @@ const CASTLE_CORRIDORS = [
   '112,16 128,16 128,144 80,144', '80,144 112,144',
   '112,144 144,144 144,80', '144,80 176,80',
 ];
+
+function ChamberThumbnail({ room }: { room: RoomDefinition }) {
+  return (
+    <svg viewBox="0 0 11 12" className="absolute inset-0 size-full" aria-hidden="true" shapeRendering="crispEdges">
+      <rect width="11" height="12" fill="#382b21" />
+      {room.grid.flatMap((row, y) => row.map((tile, x) => {
+        const color = tile === 'WALL' || tile === 'ROCK' ? '#696b71'
+          : tile === 'WATER' ? '#437a89'
+          : tile === 'LAVA' ? '#a95039'
+          : tile === 'GRASS' || tile === 'TREE' ? '#617943'
+          : tile.startsWith('BRIDGE') ? '#bf9960'
+          : tile.startsWith('ARROW') ? '#cab781'
+          : '#927049';
+        return <rect key={y * 11 + x} x={x} y={y + 1} width="1" height="1" fill={color} />;
+      }))}
+      <rect x={room.exitDoor.x} y="0" width="1" height="1" fill="#ffe18d" />
+    </svg>
+  );
+}
 
 const WORLDS_INFO = [
   { id: 1, name: 'Castelo Esmeralda' },
@@ -121,10 +141,12 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
               <button key={room.id} type="button" disabled={locked}
                 aria-label={room.name + ' (M1-' + room.roomNumber + ')' + (locked ? ', bloqueada' : '')}
                 title={room.name} onClick={() => onSelectLevel(index)}
-                className="absolute -translate-x-1/2 -translate-y-1/2 !min-h-0 !p-0 flex items-center justify-center gap-1 !text-[11px]"
+                className="absolute -translate-x-1/2 -translate-y-1/2 overflow-hidden !min-h-0 !p-0 flex items-end justify-end !text-[11px]"
                 style={{ left: (x + 0.5) / 6 * 100 + '%', top: (y + 0.5) / 5 * 100 + '%', width: '15%', height: '18%' }}>
-                {room.roomNumber}
-                {locked && <Lock size={10} aria-hidden="true" />}
+                <ChamberThumbnail room={room} />
+                <span className="relative z-10 flex items-center gap-0.5 rounded bg-black/85 px-1 text-white">
+                  {room.roomNumber}{locked && <Lock size={9} aria-hidden="true" />}
+                </span>
               </button>
             );
           })}

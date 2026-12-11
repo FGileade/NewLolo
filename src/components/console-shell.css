@@ -279,3 +279,23 @@
     height: 45dvh;
   }
 }
+
+#lolo-console {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#lolo-console .gba-lolo-stage,
+#lolo-console .gba-lolo-status {
+  touch-action: none;
+  pointer-events: none;
+}
+
+#lolo-console .gba-tela {
+  touch-action: none;
+}
+
+#lolo-console .pausa-panel {
+  touch-action: pan-y;
+}

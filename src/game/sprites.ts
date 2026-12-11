@@ -270,6 +270,9 @@ export class GBASpriteRenderer {
       ctx.strokeStyle = '#adbc3a';
       ctx.lineWidth = u;
       ctx.strokeRect(x + u / 2, y + u / 2, size - u, size - u);
+      if ((col + row) % 3 === 0) {
+        this.drawSpriteCentered(ctx, 'FOLHAGEM_TUFO', x, y, size, { scale: 0.63, offsetY: u * 2 });
+      }
       return;
     }
 
@@ -397,6 +400,9 @@ export class GBASpriteRenderer {
     else if (theme === 'SUN_TEMPLE') key = 'CRYSTAL_RED';
     else if (theme === 'SHADOW_TOWER') key = 'TORCH_SCROLL';
     else if (theme === 'CASTLE') key = 'BUSH_GREEN';
+
+    if ((theme === 'CASTLE' || theme === 'GARDENS') &&
+        this.drawSpriteCentered(ctx, 'FOLHAGEM_ARVORE', x, y, size, { scale: 1 })) return;
 
     if (this.drawSpriteCentered(ctx, key, x, y, size, { scale: 0.98, offsetY: -u * 0.5 })) {
       return;
@@ -813,7 +819,7 @@ export class GBASpriteRenderer {
     return true;
   }
 
-  static drawEnemy(ctx: CanvasRenderingContext2D, enemy: Enemy, size: number, time: number) {
+  static drawEnemy(ctx: CanvasRenderingContext2D, enemy: Enemy, size: number, time: number, laser?: LaserBeam | null) {
     if (enemy.isFlownAway || enemy.vanished) return;
     const x = enemy.renderX * size;
     const y = enemy.renderY * size;
@@ -835,6 +841,11 @@ export class GBASpriteRenderer {
 
       this.drawShadow(ctx, x + size / 2 + wobble, y + u * 14, u * 5.2, u * 2.2);
 
+      if (!enemy.isInWater && enemy.type === 'SNAKEY' &&
+          this.drawSpriteCentered(ctx, 'SNAKEY_OVO', x, y, size, { scale: 1, offsetX: wobble })) {
+        return;
+      }
+
       // Cute Glowing Spirit Capsule / Egg from preview-part-1
       if (this.drawSpriteCentered(ctx, 'EGG_SPIRIT', x, y, size, { scale: 0.9, offsetX: wobble })) {
         return;
@@ -855,7 +866,10 @@ export class GBASpriteRenderer {
 
     switch (enemy.type) {
       case 'SNAKEY': {
-        this.drawSpriteCentered(ctx, 'SNAKEY', x, y, size, { scale: 0.94, offsetY: idleBob, flipX });
+        const frame = Math.floor(time * 1000 / 180) % 4;
+        if (!this.drawSpriteCentered(ctx, ('SNAKEY_FRAME_' + frame) as SpriteKey, x, y, size, { scale: 1, flipX })) {
+          this.drawSpriteCentered(ctx, 'SNAKEY', x, y, size, { scale: 0.94, offsetY: idleBob, flipX });
+        }
         break;
       }
 
@@ -906,6 +920,21 @@ export class GBASpriteRenderer {
 
       case 'DON_MEDUSA': {
         this.drawShadow(ctx, x + size / 2, y + u * 14.5, u * 5, u * 1.8);
+        const row = { DOWN: 0, LEFT: 1, RIGHT: 2, UP: 3 }[enemy.dir];
+        const elapsed = laser?.active && laser.sourceType === 'DON_MEDUSA' &&
+          laser.startX === enemy.x && laser.startY === enemy.y ? 420 - laser.timer : -1;
+        const attack = elapsed >= 0 && elapsed < 320 ? Math.floor(elapsed / 80) : -1;
+        const patrol = Math.floor(time * 1000 / 120) % 4;
+        const frame = attack >= 0 && row === 0 ? 16 + attack : row * 4 + patrol;
+        if (this.drawSpriteCentered(ctx, ('DON_MEDUSA_FRAME_' + frame) as SpriteKey, x, y, size, { scale: 1 })) {
+          if (attack >= 0) {
+            this.drawSpriteCentered(ctx, ('DON_MEDUSA_HALO_' + attack) as SpriteKey, x, y, size, {
+              scale: 1.12, offsetX: (row === 1 ? -0.2 : row === 2 ? 0.2 : 0) * size,
+              offsetY: -size * 0.23, alpha: 0.75
+            });
+          }
+          break;
+        }
         const hover = Math.sin(time * 6) * (u * 1.5);
         this.drawSpriteCentered(ctx, 'DON_MEDUSA', x, y, size, { scale: 0.98, offsetY: hover });
         break;

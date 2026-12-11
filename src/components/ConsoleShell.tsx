@@ -430,6 +430,8 @@ export function ConsoleShell({
       className={`gba${fullscreenFallback ? ' pseudo' : ''}`}
       data-theme={theme === 'blue' ? undefined : theme}
       aria-label="Console Guardiões do Castelo"
+      onContextMenu={event => event.preventDefault()}
+      onDragStart={event => event.preventDefault()}
     >
       <div data-area="l">
         <button type="button" className="gba-ombro" aria-label="L: desfazer ou aba anterior" onClick={() => {
@@ -541,9 +543,19 @@ export function ConsoleShell({
               onPointerDown={event => {
                 if (boardInteractive) startDirection(event, direction);
               }}
-              onPointerUp={stopDirection}
-              onPointerCancel={stopDirection}
-              onLostPointerCapture={stopDirection}
+              onPointerMove={event => {
+                if (pointer.current !== event.pointerId) return;
+                const bounds = event.currentTarget.getBoundingClientRect();
+                if (event.clientX < bounds.left || event.clientX > bounds.right ||
+                    event.clientY < bounds.top || event.clientY > bounds.bottom) {
+                  stopDirection();
+                }
+              }}
+              onPointerUp={event => {
+                if (pointer.current === event.pointerId) stopDirection();
+              }}
+              onPointerCancel={event => { if (pointer.current === event.pointerId) stopDirection(); }}
+              onLostPointerCapture={event => { if (pointer.current === event.pointerId) stopDirection(); }}
               onMouseDown={event => {
                 if (!boardInteractive) event.preventDefault();
               }}

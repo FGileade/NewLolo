@@ -30,6 +30,12 @@ export type SpriteKey =
   | `M1_MEDUSA_FRAME_${number}`
   | `M1_MEDUSA_HALO_${number}`
   | 'DON_MEDUSA'
+  | `DON_MEDUSA_FRAME_${number}`
+  | `DON_MEDUSA_HALO_${number}`
+  | `SNAKEY_FRAME_${number}`
+  | 'SNAKEY_OVO'
+  | 'FOLHAGEM_ARVORE'
+  | 'FOLHAGEM_TUFO'
   | 'SKULL'
   | 'ALMA'
   | 'ROCKY'
@@ -71,6 +77,11 @@ export type SpriteKey =
 
 const PACK_PATH = '/assets/pixel-art-top-down';
 const SHEETS = {
+  donMedusa: '/assets/castle-night/don-medusa-atlas.png',
+  donMedusaHalo: '/assets/castle-night/don-medusa-halo.png',
+  snakey: '/assets/castle-night/snakey-atlas.png',
+  snakeyEgg: '/assets/castle-night/snakey-ovo.png',
+  foliage: '/assets/castle-night/folhagem-atlas.png',
   castle: '/assets/castle-night/tiles.png',
   medusa: '/assets/castle-night/medusa-m1-atlas.png',
   medusaHalo: '/assets/castle-night/medusa-m1-halo.png',
@@ -105,6 +116,38 @@ for (let frame = 0; frame < 32; frame++) {
   const rect = { x: (frame % 8) * 40, y: Math.floor(frame / 8) * 40, w: 40, h: 40 };
   HERO_FRAMES[`HERO_BLUE_FRAME_${frame}`] = { ...rect, sheet: 'heroiAzul' };
   HERO_FRAMES[`HERO_NINJA_FRAME_${frame}`] = { ...rect, sheet: 'heroiVerde' };
+}
+
+function heroBounds(ctx: CanvasRenderingContext2D, width: number, height: number) {
+  const { data } = ctx.getImageData(0, 0, width, height);
+  let top = height;
+  let bottom = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (data[(y * width + x) * 4 + 3] < 128) continue;
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  return bottom < top ? null : { top, bottom };
+}
+
+function alignHeroFrame(ctx: CanvasRenderingContext2D, scale: number) {
+  const { width, height } = ctx.canvas;
+  const bounds = heroBounds(ctx, width, height);
+  if (!bounds) return;
+  const copy = document.createElement('canvas');
+  copy.width = width;
+  copy.height = height;
+  const copyCtx = copy.getContext('2d');
+  if (!copyCtx) return;
+  copyCtx.drawImage(ctx.canvas, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = false;
+  const bodyHeight = Math.round((bounds.bottom - bounds.top + 1) * scale);
+  const scaledWidth = Math.round(width * scale);
+  ctx.drawImage(copy, 0, bounds.top, width, bounds.bottom - bounds.top + 1,
+    Math.round((width - scaledWidth) / 2), 37 - bodyHeight, scaledWidth, bodyHeight);
 }
 
 // Add a one-pixel outline before scaling so it stays crisp at any viewport size.
@@ -170,8 +213,22 @@ for (let column = 0; column < 4; column++) {
   MEDUSA_FRAMES[`M1_MEDUSA_HALO_${column}`] = { ...rect, sheet: 'medusaHalo' };
 }
 
+const NEW_ENEMY_FRAMES: Partial<Record<SpriteKey, SpriteRect>> = {};
+for (let frame = 0; frame < 20; frame++) {
+  const rect = { x: (frame % 4) * 48, y: Math.floor(frame / 4) * 48, w: 48, h: 48 };
+  NEW_ENEMY_FRAMES['DON_MEDUSA_FRAME_' + frame as SpriteKey] = { ...rect, sheet: 'donMedusa' };
+  if (frame < 4) {
+    NEW_ENEMY_FRAMES['DON_MEDUSA_HALO_' + frame as SpriteKey] = { ...rect, sheet: 'donMedusaHalo' };
+    NEW_ENEMY_FRAMES['SNAKEY_FRAME_' + frame as SpriteKey] = { ...rect, sheet: 'snakey' };
+  }
+}
+
 const SPRITE_RECTS: Partial<Record<SpriteKey, SpriteRect>> = {
   ...MEDUSA_FRAMES,
+  ...NEW_ENEMY_FRAMES,
+  SNAKEY_OVO: { sheet: 'snakeyEgg', x: 0, y: 0, w: 48, h: 48 },
+  FOLHAGEM_ARVORE: { sheet: 'foliage', x: 0, y: 0, w: 48, h: 48 },
+  FOLHAGEM_TUFO: { sheet: 'foliage', x: 48, y: 0, w: 48, h: 48 },
   ...HERO_FRAMES,
   ...CASTLE_RECTS,
   HERO_BLUE: { sheet: 'heroiAzul', x: 0, y: 0, w: 40, h: 40 },
@@ -271,6 +328,7 @@ class SpriteAtlasManager {
             console.warn('Sprite sheet unavailable:', entry.reason);
           }
         }
+        const heroScales = new Map<Sheet, number>();
         for (const [key, rect] of Object.entries(SPRITE_RECTS)) {
           if (!rect) continue;
           const { sheet, x, y, w, h, tint } = rect;
@@ -283,7 +341,14 @@ class SpriteAtlasManager {
 
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(source, x, y, w, h, 0, 0, w, h);
-          if (sheet === 'heroiAzul' || sheet === 'heroiVerde') finishHeroSprite(ctx, w, h);
+          if (sheet === 'heroiAzul' || sheet === 'heroiVerde') {
+            const bounds = heroBounds(ctx, w, h);
+            if (!heroScales.has(sheet) && bounds) {
+              heroScales.set(sheet, Math.min(1.15, 32 / (bounds.bottom - bounds.top + 1)));
+            }
+            alignHeroFrame(ctx, heroScales.get(sheet) ?? 1);
+            finishHeroSprite(ctx, w, h);
+          }
           if (shadedCastleItems.has(key)) shadeCastleItem(ctx, w, h);
           if (tint) {
             ctx.globalCompositeOperation = 'source-atop';

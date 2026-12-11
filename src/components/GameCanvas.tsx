@@ -238,7 +238,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, her
       // 3. Draw Water Egg Rafts underneath Lolo so Lolo stands cleanly ON TOP of the boat!
       enemies.forEach(en => {
         if (en.isEgg && en.isInWater) {
-          GBASpriteRenderer.drawEnemy(ctx, en, TILE_SIZE, time);
+          GBASpriteRenderer.drawEnemy(ctx, en, TILE_SIZE, time, laserBeam);
         }
       });
 
@@ -264,7 +264,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, her
         if (!(en.isEgg && en.isInWater)) {
           if (illustratedCourtyard && en.type === 'MEDUSA' &&
               GBASpriteRenderer.drawM1Medusa(ctx, en, TILE_SIZE, time, courtyardBeam)) return;
-          GBASpriteRenderer.drawEnemy(ctx, en, TILE_SIZE, time);
+          GBASpriteRenderer.drawEnemy(ctx, en, TILE_SIZE, time, laserBeam);
         }
       });
 
