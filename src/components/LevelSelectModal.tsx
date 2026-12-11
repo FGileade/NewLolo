@@ -1,6 +1,6 @@
 /**
  * ADVENTURES OF LOLO - GBA EDITION
- * Compact in-display World & Room Select panel (5 Worlds x 10 Rooms = 50 Rooms)
+ * Compact in-display World & Room Select panel (49 rooms across five worlds)
  */
 
 import React, { useRef, useState } from 'react';
@@ -13,6 +13,16 @@ interface LevelSelectModalProps {
   onClose?: () => void;
   backLabel?: string;
 }
+
+const CASTLE_MAP = [
+  [0, 2], [1, 2], [2, 2], [2, 0], [3, 0],
+  [2, 4], [3, 4], [4, 2], [5, 2],
+] as const;
+const CASTLE_CORRIDORS = [
+  '16,80 80,80', '80,80 80,16', '80,16 112,16',
+  '112,16 128,16 128,144 80,144', '80,144 112,144',
+  '112,144 144,144 144,80', '144,80 176,80',
+];
 
 const WORLDS_INFO = [
   { id: 1, name: 'Castelo Esmeralda' },
@@ -95,10 +105,36 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
         </button>
       </div>
 
-      {/* 10 Rooms Grid */}
+      {selectedWorld === 1 && (
+        <div className="relative mx-auto w-full max-w-[360px] bg-[#171624] rounded-lg"
+          style={{ aspectRatio: '6 / 5' }} role="group" aria-label="Planta do Castelo Esmeralda">
+          <svg viewBox="0 0 192 160" className="absolute inset-0 size-full pointer-events-none" aria-hidden="true">
+            {CASTLE_CORRIDORS.map(points => (
+              <polyline key={points} points={points} fill="none" stroke="#82704d" strokeWidth="3" strokeLinejoin="round" />
+            ))}
+          </svg>
+          {roomsInWorld.map((room, position) => {
+            const [x, y] = CASTLE_MAP[position];
+            const index = LEVELS.indexOf(room);
+            const locked = index > safeUnlockedIndex;
+            return (
+              <button key={room.id} type="button" disabled={locked}
+                aria-label={room.name + ' (M1-' + room.roomNumber + ')' + (locked ? ', bloqueada' : '')}
+                title={room.name} onClick={() => onSelectLevel(index)}
+                className="absolute -translate-x-1/2 -translate-y-1/2 !min-h-0 !p-0 flex items-center justify-center gap-1 !text-[11px]"
+                style={{ left: (x + 0.5) / 6 * 100 + '%', top: (y + 0.5) / 5 * 100 + '%', width: '15%', height: '18%' }}>
+                {room.roomNumber}
+                {locked && <Lock size={10} aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Room list with full names */}
       <div className="grid grid-cols-2 gap-1.5 min-w-0">
         {roomsInWorld.map((room) => {
-          const roomIndex = room.id - 1;
+          const roomIndex = LEVELS.indexOf(room);
           const isUnlocked = roomIndex <= safeUnlockedIndex;
 
           return (

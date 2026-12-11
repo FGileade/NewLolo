@@ -784,6 +784,35 @@ export class GBASpriteRenderer {
 
   // --- ENEMIES (EXTRACTED FROM NINJA ADVENTURE SPRITES) ---
 
+  static drawM1Medusa(ctx: CanvasRenderingContext2D, enemy: Enemy, size: number, time: number, laser: LaserBeam | null) {
+    if (enemy.isFlownAway || enemy.vanished || enemy.isEgg) return false;
+
+    const elapsed = laser?.active && laser.sourceType === 'MEDUSA' &&
+      laser.startX === enemy.x && laser.startY === enemy.y
+      ? 420 - laser.timer
+      : -1;
+    const attackFrame = elapsed >= 0 && elapsed < 320 ? Math.floor(elapsed / 80) : -1;
+    const idleFrame = Math.floor(time * 1000 / 180) % 4;
+    const frame = attackFrame >= 0 ? attackFrame + 4 : idleFrame;
+    const sprite = spriteAtlas.getSprite(`M1_MEDUSA_FRAME_${frame}`);
+    if (!sprite) return false;
+
+    const x = enemy.renderX * size;
+    const y = enemy.renderY * size;
+    const baseY = y + size * 0.91;
+    this.drawShadow(ctx, x + size / 2, baseY, size * 0.24, size * 0.09);
+    const halo = attackFrame >= 0 ? spriteAtlas.getSprite(`M1_MEDUSA_HALO_${attackFrame}`) : null;
+    if (halo) {
+      ctx.save();
+      ctx.globalAlpha = 0.72;
+      const diameter = size * 1.25;
+      ctx.drawImage(halo, x + (size - diameter) / 2, y + size * 0.49 - diameter / 2, diameter, diameter);
+      ctx.restore();
+    }
+    ctx.drawImage(sprite, x, baseY - size * 44 / 48, size, size);
+    return true;
+  }
+
   static drawEnemy(ctx: CanvasRenderingContext2D, enemy: Enemy, size: number, time: number) {
     if (enemy.isFlownAway || enemy.vanished) return;
     const x = enemy.renderX * size;
