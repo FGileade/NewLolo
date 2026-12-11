@@ -21,8 +21,6 @@ import { PixelSpriteIcon } from './components/PixelSpriteIcon';
 
 const SKIN_STORAGE_KEY = 'NEW_LOLO_HERO_SKIN_V1';
 const GFX_STORAGE_KEY = 'NEW_LOLO_GRAPHICS_MODE_V1';
-const RESTART_CONFIRM_MIN_MS = 400;
-const RESTART_CONFIRM_MAX_MS = 4000;
 const RESTART_CONFIRM_TEXT = 'Toque de novo para reiniciar';
 
 const HERO_OPTIONS: { id: HeroSkin; label: string; spriteKey: 'HERO_BLUE' | 'HERO_NINJA' }[] = [
@@ -41,11 +39,7 @@ export default function App() {
   const [restartArmed, setRestartArmed] = useState(false);
   const [titleMenuOpen, setTitleMenuOpen] = useState(false);
   const [muted, setMuted] = useState(sound.getIsMuted());
-  const [restartConfirmVisible, setRestartConfirmVisible] = useState(false);
   const wasPlayingRef = useRef(false);
-  const restartConfirmAtRef = useRef<number | null>(null);
-  const restartConfirmTimerRef = useRef<number | null>(null);
-  const requestRestartRoomRef = useRef<() => void>(() => {});
 
   const handleToggleMute = useCallback(() => {
     setMuted(sound.toggleMute());
@@ -55,19 +49,6 @@ export default function App() {
     wasPlayingRef.current = true;
     setActivePanel(DEFAULT_PANEL);
     setScreenRef.current('PAUSED');
-  }, []);
-
-  const clearRestartConfirm = useCallback(() => {
-    if (restartConfirmTimerRef.current !== null) {
-      window.clearTimeout(restartConfirmTimerRef.current);
-      restartConfirmTimerRef.current = null;
-    }
-    restartConfirmAtRef.current = null;
-    setRestartConfirmVisible(false);
-  }, []);
-
-  const triggerRestartShortcut = useCallback(() => {
-    requestRestartRoomRef.current();
   }, []);
 
   const {
@@ -81,6 +62,8 @@ export default function App() {
     player,
     hearts,
     movePlayer,
+    pushObject,
+    pullObject,
     shootMagic,
     useSpecialPower,
     resetRoom,
@@ -90,8 +73,7 @@ export default function App() {
   } = useGameEngine({
     keyboardBlocked: activePanel !== null,
     onPauseShortcut: pauseFromKeyboard,
-    onMuteShortcut: handleToggleMute,
-    onRestartShortcut: triggerRestartShortcut
+    onMuteShortcut: handleToggleMute
   });
 
   const setScreenRef = useRef(setScreen);
@@ -138,47 +120,7 @@ export default function App() {
     setRestartArmed(false);
   }, [activePanel?.tab, activePanel?.jornada]);
 
-  useEffect(() => {
-    clearRestartConfirm();
-  }, [currentLevel.id, screen, activePanel === null, player.isDead, player.isVictory, clearRestartConfirm]);
-
-  useEffect(() => clearRestartConfirm, [clearRestartConfirm]);
-
-  const requestRestartRoom = useCallback(() => {
-    const livePlayer = liveRef.current.player;
-    if (screen !== 'PLAYING' || activePanel !== null || livePlayer.isDead || livePlayer.isVictory) {
-      clearRestartConfirm();
-      return;
-    }
-    const now = performance.now();
-    const armedAt = restartConfirmAtRef.current;
-
-    if (armedAt !== null) {
-      const elapsed = now - armedAt;
-      if (elapsed < RESTART_CONFIRM_MIN_MS) return;
-      if (elapsed <= RESTART_CONFIRM_MAX_MS) {
-        clearRestartConfirm();
-        resetRoom();
-        return;
-      }
-    }
-
-    if (restartConfirmTimerRef.current !== null) {
-      window.clearTimeout(restartConfirmTimerRef.current);
-    }
-    restartConfirmAtRef.current = now;
-    setRestartConfirmVisible(true);
-    restartConfirmTimerRef.current = window.setTimeout(() => {
-      restartConfirmTimerRef.current = null;
-      restartConfirmAtRef.current = null;
-      setRestartConfirmVisible(false);
-    }, RESTART_CONFIRM_MAX_MS);
-  }, [screen, activePanel, liveRef, clearRestartConfirm, resetRoom]);
-
-  requestRestartRoomRef.current = requestRestartRoom;
-
   const remainingHearts = hearts.filter(heart => !heart.collected).length;
-  const readyPower = Boolean(player.powerType && player.powerAvailable && !player.powerUsed);
   const safeUnlockedIndex = Math.max(0, Math.min(unlockedLevel, LEVELS.length - 1));
   const continueRoom = LEVELS[safeUnlockedIndex] || LEVELS[0];
   const unlockedCount = Math.min(LEVELS.length, safeUnlockedIndex + 1);
@@ -271,7 +213,6 @@ export default function App() {
   };
 
   const handleRestartRoom = () => {
-    clearRestartConfirm();
     if (liveRef.current.player.isDead || liveRef.current.player.isVictory) {
       closeAllPanels(true);
       return;
@@ -434,14 +375,12 @@ export default function App() {
         pauseHero={pauseHero}
         onPanelChange={setActivePanel}
         hint={currentLevel.hint}
-        notice={restartConfirmVisible && !player.isDead && !player.isVictory ? RESTART_CONFIRM_TEXT : null}
         status={statusBar}
-        bLabel={readyPower ? 'B: usar poder especial' : 'B: reiniciar sala'}
         onMove={movePlayer}
-        onA={shootMagic}
-        onB={readyPower ? useSpecialPower : requestRestartRoom}
-        onUndo={undo}
-        onRestart={requestRestartRoom}
+        onA={pushObject}
+        onB={pullObject}
+        onL={shootMagic}
+        onR={useSpecialPower}
         onToggleMenu={handleToggleMenu}
         onToggleStart={handleToggleStart}
         onBackPanel={handleBackPanel}

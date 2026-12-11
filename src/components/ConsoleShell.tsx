@@ -56,13 +56,11 @@ interface ConsoleShellProps {
   panelContent: (panel: ConsolePanel) => ReactNode;
   pauseHero: ReactNode;
   hint: string;
-  notice?: string | null;
-  bLabel: string;
   onMove: (direction: Direction) => void;
   onA: () => void;
   onB: () => void;
-  onUndo: () => void;
-  onRestart: () => void;
+  onL: () => void;
+  onR: () => void;
   onPanelChange: (next: ConsolePanel) => void;
   onToggleMenu: (origin?: HTMLButtonElement) => void;
   onToggleStart: (origin?: HTMLButtonElement) => void;
@@ -72,7 +70,7 @@ interface ConsoleShellProps {
 
 export function ConsoleShell({
   children, status, screen, titleMenuOpen, activePanel, panelContent, pauseHero,
-  hint, notice, bLabel, onMove, onA, onB, onUndo, onRestart,
+  hint, onMove, onA, onB, onL, onR,
   onPanelChange, onToggleMenu, onToggleStart, onBackPanel, onToggleMuteShortcut,
 }: ConsoleShellProps) {
   const shell = useRef<HTMLElement>(null);
@@ -366,8 +364,8 @@ export function ConsoleShell({
       }
       if (key === 'A') onA();
       if (key === 'B') onB();
-      if (key === 'L') onUndo();
-      if (key === 'R') onRestart();
+      if (key === 'L') onL();
+      if (key === 'R') onR();
       if (key === 'SELECT') setShowHint(value => !value);
       const direction = directions.find(([value]) => value === key)?.[0];
       if (direction) onMove(direction);
@@ -430,17 +428,19 @@ export function ConsoleShell({
       className={`gba${fullscreenFallback ? ' pseudo' : ''}`}
       data-theme={theme === 'blue' ? undefined : theme}
       aria-label="Console Guardiões do Castelo"
+      onContextMenu={event => event.preventDefault()}
+      onDragStart={event => event.preventDefault()}
     >
       <div data-area="l">
-        <button type="button" className="gba-ombro" aria-label="L: desfazer ou aba anterior" onClick={() => {
+        <button type="button" className="gba-ombro" aria-label="L: magia ou aba anterior" onClick={() => {
           if (hasPanel) changeTab(-1);
-          else if (boardInteractive) onUndo();
+          else if (boardInteractive) onL();
         }}>L</button>
       </div>
       <div data-area="r">
-        <button type="button" className="gba-ombro" aria-label="R: reiniciar sala ou próxima aba" onClick={() => {
+        <button type="button" className="gba-ombro" aria-label="R: poder especial ou próxima aba" onClick={() => {
           if (hasPanel) changeTab(1);
-          else if (boardInteractive) onRestart();
+          else if (boardInteractive) onR();
         }}>R</button>
       </div>
       <div className="gba-peq gba-gear">
@@ -464,7 +464,6 @@ export function ConsoleShell({
             {children}
           </div>
           {showHint && boardInteractive && <p className="gba-lolo-hint" role="status">{hint}</p>}
-          {notice && boardInteractive && <p className="gba-lolo-notice" role="status" aria-live="polite">{notice}</p>}
         </div>
       </div>
       {activePanel && (
@@ -541,9 +540,19 @@ export function ConsoleShell({
               onPointerDown={event => {
                 if (boardInteractive) startDirection(event, direction);
               }}
-              onPointerUp={stopDirection}
-              onPointerCancel={stopDirection}
-              onLostPointerCapture={stopDirection}
+              onPointerMove={event => {
+                if (pointer.current !== event.pointerId) return;
+                const bounds = event.currentTarget.getBoundingClientRect();
+                if (event.clientX < bounds.left || event.clientX > bounds.right ||
+                    event.clientY < bounds.top || event.clientY > bounds.bottom) {
+                  stopDirection();
+                }
+              }}
+              onPointerUp={event => {
+                if (pointer.current === event.pointerId) stopDirection();
+              }}
+              onPointerCancel={event => { if (pointer.current === event.pointerId) stopDirection(); }}
+              onLostPointerCapture={event => { if (pointer.current === event.pointerId) stopDirection(); }}
               onMouseDown={event => {
                 if (!boardInteractive) event.preventDefault();
               }}
@@ -567,7 +576,7 @@ export function ConsoleShell({
           <button
             type="button"
             className="b"
-            aria-label={hasPanel ? 'B: voltar ou fechar' : bLabel}
+            aria-label={hasPanel ? 'B: voltar ou fechar' : 'B: puxar' }
             disabled={!boardInteractive && !hasPanel && !(screen === 'TITLE' && titleMenuOpen)}
             onMouseDown={event => {
               if (!boardInteractive) event.preventDefault();
@@ -582,7 +591,7 @@ export function ConsoleShell({
           <button
             type="button"
             className="a"
-            aria-label={boardInteractive ? 'A: magia' : 'A: confirmar'}
+            aria-label={boardInteractive ? 'A: empurrar' : 'A: confirmar'}
             onMouseDown={event => {
               if (!boardInteractive) event.preventDefault();
             }}

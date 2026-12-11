@@ -1,3 +1,4 @@
+import { floorMaterial, terrainTile } from './terrainArt';
 import {
   Direction,
   WorldTheme,
@@ -171,6 +172,14 @@ export class GBASpriteRenderer {
     const u = size / 16;
 
     const variation = ((col * 73856093) ^ (row * 19349663)) >>> 0;
+    const surface = terrainTile(floorMaterial(theme, variation % 4 === 0), theme);
+    if (surface) {
+      ctx.drawImage(surface, x, y, size, size);
+      ctx.fillStyle = 'rgba(40, 33, 32, 0.22)';
+      ctx.fillRect(x, y + size - 1, size, 1);
+      ctx.fillRect(x + size - 1, y, 1, size);
+      return;
+    }
     const castleFloor = CASTLE_FLOORS[(variation >>> 2) % CASTLE_FLOORS.length];
     if (theme === 'CASTLE' && this.drawSpriteCentered(ctx, castleFloor, x, y, size, { scale: 1 })) return;
 
@@ -264,12 +273,27 @@ export class GBASpriteRenderer {
     ctx.fillStyle = isEven ? '#74a334' : '#56864c';
     ctx.fillRect(x, y, size, size);
 
+    const surface = terrainTile(isEven ? 'grass' : 'grassAlternate', 'GARDENS');
+    if (surface) {
+      ctx.drawImage(surface, x, y, size, size);
+      ctx.strokeStyle = '#a6c54b';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
+      if ((col + row) % 3 === 0) {
+        const tuft = terrainTile('tuft', 'GARDENS');
+        if (tuft) ctx.drawImage(tuft, x + size * 0.32, y + size * 0.27, size * 0.4, size * 0.4);
+      }
+      return;
+    }
     const grass = (col + row) % 3 === 0 ? 'GRASS_FLOWERS' : 'GRASS_PLAIN';
     if (this.drawSpriteCentered(ctx, grass, x, y, size, { scale: 1 })) {
       // Keep the safe tile distinguishable from a garden floor.
       ctx.strokeStyle = '#adbc3a';
       ctx.lineWidth = u;
       ctx.strokeRect(x + u / 2, y + u / 2, size - u, size - u);
+      if ((col + row) % 3 === 0) {
+        this.drawSpriteCentered(ctx, 'FOLHAGEM_TUFO', x, y, size, { scale: 0.63, offsetY: u * 2 });
+      }
       return;
     }
 
@@ -306,6 +330,12 @@ export class GBASpriteRenderer {
     ctx.fillStyle = isEven ? '#f1c471' : '#eecf9b';
     ctx.fillRect(x, y, size, size);
 
+    const soil = terrainTile('earthAlternate', 'SUN_TEMPLE');
+    if (soil) {
+      ctx.drawImage(soil, x, y, size, size);
+      ctx.fillStyle = 'rgba(255, 218, 136, 0.35)';
+      ctx.fillRect(x, y, size, size);
+    }
     // Subtle sand dune wave lines & granular speckles
     ctx.fillStyle = '#d78b4a';
     ctx.fillRect(x + u * 2, y + u * 4, u * 5, u * 1.1);
@@ -334,6 +364,15 @@ export class GBASpriteRenderer {
 
     ctx.fillStyle = this.PALETTES.OUTLINE;
     ctx.fillRect(x, y, size, size);
+    const masonry = terrainTile('wall', theme);
+    if (masonry) {
+      ctx.drawImage(masonry, x, y, size, size);
+      ctx.fillStyle = 'rgba(23, 27, 39, 0.33)';
+      ctx.fillRect(x, y + size * 0.72, size, size * 0.28);
+      ctx.fillStyle = 'rgba(255, 230, 187, 0.18)';
+      ctx.fillRect(x, y, size, 2);
+      return;
+    }
     const wall = (Math.round(x / size) + 3 * Math.round(y / size)) % 4 === 0
       ? 'CASTLE_WALL_MOSS' : 'CASTLE_WALL';
     if (theme === 'CASTLE' && this.drawSpriteCentered(ctx, wall, x, y, size, { scale: 1 })) {
@@ -398,6 +437,15 @@ export class GBASpriteRenderer {
     else if (theme === 'SHADOW_TOWER') key = 'TORCH_SCROLL';
     else if (theme === 'CASTLE') key = 'BUSH_GREEN';
 
+    const tree = terrainTile('tree', theme);
+    if (tree && (theme === 'CASTLE' || theme === 'GARDENS')) {
+      ctx.drawImage(tree, x, y, size, size);
+      return;
+    }
+
+    if ((theme === 'CASTLE' || theme === 'GARDENS') &&
+        this.drawSpriteCentered(ctx, 'FOLHAGEM_ARVORE', x, y, size, { scale: 1 })) return;
+
     if (this.drawSpriteCentered(ctx, key, x, y, size, { scale: 0.98, offsetY: -u * 0.5 })) {
       return;
     }
@@ -413,6 +461,12 @@ export class GBASpriteRenderer {
     const u = size / 16;
     this.drawFloor(ctx, x, y, size, 0, 0, theme);
     this.drawShadow(ctx, x + size / 2, y + u * 13.5, u * 6, u * 2.4);
+
+    const rock = terrainTile('rock', theme);
+    if (rock) {
+      ctx.drawImage(rock, x, y, size, size);
+      return;
+    }
 
     let key: SpriteKey = 'BOULDER_STONE';
     if (theme === 'CRYSTAL_CAVERN') key = 'BOULDER_DARK';
@@ -484,6 +538,15 @@ export class GBASpriteRenderer {
     const u = size / 16;
     this.drawWater(ctx, x, y, size, 0, theme);
 
+    const wood = terrainTile('wood', theme);
+    if (wood) {
+      ctx.save();
+      ctx.translate(x + size / 2, y + size / 2);
+      if (!isVertical) ctx.rotate(Math.PI / 2);
+      ctx.drawImage(wood, -size * 0.4, -size / 2, size * 0.8, size);
+      ctx.restore();
+      return;
+    }
     if (isVertical) {
       ctx.fillStyle = this.PALETTES.OUTLINE;
       ctx.fillRect(x + u * 1.5, y, u * 13, size);
@@ -813,7 +876,7 @@ export class GBASpriteRenderer {
     return true;
   }
 
-  static drawEnemy(ctx: CanvasRenderingContext2D, enemy: Enemy, size: number, time: number) {
+  static drawEnemy(ctx: CanvasRenderingContext2D, enemy: Enemy, size: number, time: number, laser?: LaserBeam | null) {
     if (enemy.isFlownAway || enemy.vanished) return;
     const x = enemy.renderX * size;
     const y = enemy.renderY * size;
@@ -835,6 +898,11 @@ export class GBASpriteRenderer {
 
       this.drawShadow(ctx, x + size / 2 + wobble, y + u * 14, u * 5.2, u * 2.2);
 
+      if (!enemy.isInWater && enemy.type === 'SNAKEY' &&
+          this.drawSpriteCentered(ctx, 'SNAKEY_OVO', x, y, size, { scale: 1, offsetX: wobble })) {
+        return;
+      }
+
       // Cute Glowing Spirit Capsule / Egg from preview-part-1
       if (this.drawSpriteCentered(ctx, 'EGG_SPIRIT', x, y, size, { scale: 0.9, offsetX: wobble })) {
         return;
@@ -855,7 +923,10 @@ export class GBASpriteRenderer {
 
     switch (enemy.type) {
       case 'SNAKEY': {
-        this.drawSpriteCentered(ctx, 'SNAKEY', x, y, size, { scale: 0.94, offsetY: idleBob, flipX });
+        const frame = Math.floor(time * 1000 / 180) % 4;
+        if (!this.drawSpriteCentered(ctx, ('SNAKEY_FRAME_' + frame) as SpriteKey, x, y, size, { scale: 1, flipX })) {
+          this.drawSpriteCentered(ctx, 'SNAKEY', x, y, size, { scale: 0.94, offsetY: idleBob, flipX });
+        }
         break;
       }
 
@@ -906,6 +977,21 @@ export class GBASpriteRenderer {
 
       case 'DON_MEDUSA': {
         this.drawShadow(ctx, x + size / 2, y + u * 14.5, u * 5, u * 1.8);
+        const row = { DOWN: 0, LEFT: 1, RIGHT: 2, UP: 3 }[enemy.dir];
+        const elapsed = laser?.active && laser.sourceType === 'DON_MEDUSA' &&
+          laser.startX === enemy.x && laser.startY === enemy.y ? 420 - laser.timer : -1;
+        const attack = elapsed >= 0 && elapsed < 320 ? Math.floor(elapsed / 80) : -1;
+        const patrol = Math.floor(time * 1000 / 120) % 4;
+        const frame = attack >= 0 && row === 0 ? 16 + attack : row * 4 + patrol;
+        if (this.drawSpriteCentered(ctx, ('DON_MEDUSA_FRAME_' + frame) as SpriteKey, x, y, size, { scale: 1 })) {
+          if (attack >= 0) {
+            this.drawSpriteCentered(ctx, ('DON_MEDUSA_HALO_' + attack) as SpriteKey, x, y, size, {
+              scale: 1.12, offsetX: (row === 1 ? -0.2 : row === 2 ? 0.2 : 0) * size,
+              offsetY: -size * 0.23, alpha: 0.75
+            });
+          }
+          break;
+        }
         const hover = Math.sin(time * 6) * (u * 1.5);
         this.drawSpriteCentered(ctx, 'DON_MEDUSA', x, y, size, { scale: 0.98, offsetY: hover });
         break;

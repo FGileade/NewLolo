@@ -1,3 +1,4 @@
+import { terrainReady, terrainTile } from '../game/terrainArt';
 /**
  * ADVENTURES OF LOLO - GBA EDITION
  * Game Canvas Component
@@ -18,7 +19,7 @@ const COURTYARD_GRASS = [
   [10.39, 10.85], [10.55, 10.9], [10.79, 6.45], [10.86, 6.58],
 ] as const;
 
-function engraveCourtyardFloor(tileSize: number, image?: HTMLImageElement) {
+function engraveCourtyardFloor(tileSize: number, image?: HTMLCanvasElement) {
   const floor = document.createElement('canvas');
   floor.width = floor.height = tileSize * 11;
   const ctx = floor.getContext('2d');
@@ -27,7 +28,12 @@ function engraveCourtyardFloor(tileSize: number, image?: HTMLImageElement) {
   ctx.fillRect(0, 0, floor.width, floor.height);
   if (image) {
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(image, 0, 0, floor.width, floor.height);
+    const alternate = terrainTile('earthAlternate', 'CASTLE') ?? image;
+    for (let row = 0; row < 11; row++) {
+      for (let col = 0; col < 11; col++) {
+        ctx.drawImage((row * 7 + col) % 5 === 0 ? alternate : image, col * tileSize, row * tileSize, tileSize, tileSize);
+      }
+    }
   }
 
   for (let line = 1; line < 11; line++) {
@@ -93,10 +99,10 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, her
 
     const TILES_COUNT = 13;
     const TILE_SIZE = 36;
-    const courtyardImage = new Image();
     let courtyardFloor = engraveCourtyardFloor(TILE_SIZE);
-    courtyardImage.onload = () => { courtyardFloor = engraveCourtyardFloor(TILE_SIZE, courtyardImage); };
-    courtyardImage.src = '/assets/castle-night/m1-piso-ilustrado.jpg';
+    void terrainReady().then(loaded => {
+      if (loaded) courtyardFloor = engraveCourtyardFloor(TILE_SIZE, terrainTile('earth', 'CASTLE'));
+    });
     const LOGICAL_WIDTH = TILES_COUNT * TILE_SIZE;
     const LOGICAL_HEIGHT = TILES_COUNT * TILE_SIZE;
 
@@ -238,7 +244,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, her
       // 3. Draw Water Egg Rafts underneath Lolo so Lolo stands cleanly ON TOP of the boat!
       enemies.forEach(en => {
         if (en.isEgg && en.isInWater) {
-          GBASpriteRenderer.drawEnemy(ctx, en, TILE_SIZE, time);
+          GBASpriteRenderer.drawEnemy(ctx, en, TILE_SIZE, time, laserBeam);
         }
       });
 
@@ -264,7 +270,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, her
         if (!(en.isEgg && en.isInWater)) {
           if (illustratedCourtyard && en.type === 'MEDUSA' &&
               GBASpriteRenderer.drawM1Medusa(ctx, en, TILE_SIZE, time, courtyardBeam)) return;
-          GBASpriteRenderer.drawEnemy(ctx, en, TILE_SIZE, time);
+          GBASpriteRenderer.drawEnemy(ctx, en, TILE_SIZE, time, laserBeam);
         }
       });
 
