@@ -15,7 +15,7 @@
   var video = document.createElement('video');
   video.preload = 'auto';
   video.playsInline = true;
-  video.src = '/abertura/gileade-games-v1.mp4';
+  video.src = '/abertura/gileade-games-v2.mp4';
   video.style.cssText = 'width:100%;height:100%;object-fit:contain';
   var label = document.createElement('span');
   label.textContent = 'Toque para começar';
