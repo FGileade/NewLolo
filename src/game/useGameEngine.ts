@@ -217,6 +217,17 @@ export function useGameEngine(options?: UseGameEngineOptions) {
   const highScoreRef = useRef<number>(highScore);
   highScoreRef.current = highScore;
 
+  // Progresso trazido da nuvem (conta Gileade): só soma, nunca tira salas liberadas.
+  useEffect(() => {
+    const onProgress = () => {
+      const saved = readSavedProgress();
+      setUnlockedLevel((prev) => Math.max(prev, saved.unlockedLevel));
+      setHighScore((prev) => Math.max(prev, saved.highScore));
+    };
+    window.addEventListener('newlolo:progress', onProgress);
+    return () => window.removeEventListener('newlolo:progress', onProgress);
+  }, []);
+
   const historyRef = useRef<HistorySnapshot[]>([]);
   const lastMoveRequestRef = useRef<number>(0);
   const bufferedDirRef = useRef<Direction | null>(null);
@@ -273,6 +284,7 @@ export function useGameEngine(options?: UseGameEngineOptions) {
         highScore: nextHigh
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      window.dispatchEvent(new Event('newlolo:save'));
     } catch {
       // ignore storage errors
     }

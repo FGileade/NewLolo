@@ -18,6 +18,9 @@ import { StoryModal } from './components/StoryModal';
 import { GameOverModal } from './components/GameOverModal';
 import { EndingScreen } from './components/EndingScreen';
 import { PixelSpriteIcon } from './components/PixelSpriteIcon';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { auth, iniciarLogin, ssoPronto } from './sso';
+import { saveAndReturn } from './portal';
 
 const SKIN_STORAGE_KEY = 'NEW_LOLO_HERO_SKIN_V1';
 const GFX_STORAGE_KEY = 'NEW_LOLO_GRAPHICS_MODE_V1';
@@ -38,6 +41,41 @@ export default function App() {
   const [activePanel, setActivePanel] = useState<ConsolePanel | null>(null);
   const [restartArmed, setRestartArmed] = useState(false);
   const [titleMenuOpen, setTitleMenuOpen] = useState(false);
+  // Entrada padrão Gileade: Login ou Jogar como convidado (escolha de convidado vale nesta aba).
+  const [entry, setEntry] = useState<'carregando' | 'escolher' | 'convidado' | 'conta'>('carregando');
+  const [accountName, setAccountName] = useState<string | undefined>();
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let alive = true;
+    void Promise.all([auth.authStateReady(), ssoPronto]).then(() => {
+      if (!alive) return;
+      stop = onAuthStateChanged(auth, (user) => {
+        setAccountName(user ? user.displayName ?? user.email ?? undefined : undefined);
+        setEntry(user ? 'conta' : sessionStorage.getItem('gge_entrada') === 'convidado' ? 'convidado' : 'escolher');
+      });
+    });
+    return () => {
+      alive = false;
+      stop?.();
+    };
+  }, []);
+  const handleLogin = useCallback(() => {
+    void iniciarLogin();
+  }, []);
+  const handleGuest = useCallback(() => {
+    sessionStorage.setItem('gge_entrada', 'convidado');
+    setEntry('convidado');
+  }, []);
+  const handleSignOut = useCallback(() => {
+    sessionStorage.setItem('gge_entrada', 'convidado');
+    void signOut(auth);
+  }, []);
+  const handleSaveAndReturn = useCallback(() => {
+    if (leaving) return;
+    setLeaving(true);
+    void saveAndReturn();
+  }, [leaving]);
   const [muted, setMuted] = useState(sound.getIsMuted());
   const wasPlayingRef = useRef(false);
 
@@ -303,6 +341,7 @@ export default function App() {
         if (restartArmed) handleRestartRoom();
         else setRestartArmed(true);
       }, restartArmed ? 'A sala volta ao começo' : 'Pede confirmação')}
+      {item(leaving ? 'Salvando…' : 'Salvar e voltar ao Gileade Games', handleSaveAndReturn, 'Salva e abre a plataforma', 'save')}
       {item('Sair para o título', handleGoHome, 'As salas liberadas ficam guardadas', 'quit')}
     </>
   ) : screen === 'GAME_OVER' ? (
@@ -428,10 +467,18 @@ export default function App() {
             </h1>
             <div className="content">
               <div className="main-menu">
-                {titleMenuOpen ? (
+                {titleMenuOpen && entry === 'escolher' ? (
+                  <>
+                    <button className="option" type="button" onClick={handleLogin}>Login</button>
+                    <button className="option" type="button" onClick={handleGuest}>Jogar como convidado</button>
+                  </>
+                ) : titleMenuOpen ? (
                   <>
                     {hasProgress && <button className="option" type="button" onClick={handleContinueGame}>Continuar</button>}
                     <button className="option" type="button" onClick={handleStartNewGame}>Novo jogo</button>
+                    {entry === 'conta' && (
+                      <button className="option" type="button" onClick={handleSignOut}>Sair da conta</button>
+                    )}
                   </>
                 ) : (
                   <button className="option" type="button" onClick={() => setTitleMenuOpen(true)}>Pressione A ou toque</button>
@@ -440,6 +487,8 @@ export default function App() {
               {titleMenuOpen && (
                 <div className="hints">
                   <span className="hint-info"><kbd>A</kbd> Selecionar</span>
+                  {entry === 'escolher' && <span className="hint-info">Login salva na nuvem · convidado, só neste aparelho</span>}
+                  {entry === 'conta' && <span className="hint-info">Conta: {accountName ?? 'Gileade Games'}</span>}
                   <button className="hint" type="button" data-console-shortcut onClick={handleBackPanel}><kbd>B</kbd> Voltar</button>
                 </div>
               )}
