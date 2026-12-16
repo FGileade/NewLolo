@@ -1,140 +1,199 @@
+import { TERRAIN_COLORS } from '../game/terrainArt';
 /**
  * ADVENTURES OF LOLO - GBA EDITION
- * World & Room Select Modal (5 Worlds x 10 Rooms = 50 Rooms)
+ * Compact in-display World & Room Select panel (49 rooms across five worlds)
  */
 
-import React, { useState } from 'react';
-import { X, Lock, Play, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Lock, Play, ChevronLeft, ChevronRight } from 'lucide-react';
 import { LEVELS } from '../game/levels';
+import type { RoomDefinition } from '../game/types';
 
 interface LevelSelectModalProps {
   unlockedLevel: number;
   onSelectLevel: (levelIndex: number) => void;
-  onClose: () => void;
+  onClose?: () => void;
+  backLabel?: string;
+}
+
+const CASTLE_MAP = [
+  [0, 2], [1, 2], [2, 2], [2, 0], [3, 0],
+  [2, 4], [3, 4], [4, 2], [5, 2],
+] as const;
+const CASTLE_CORRIDORS = [
+  '16,80 80,80', '80,80 80,16', '80,16 112,16',
+  '112,16 128,16 128,144 80,144', '80,144 112,144',
+  '112,144 144,144 144,80', '144,80 176,80',
+];
+
+function ChamberThumbnail({ room }: { room: RoomDefinition }) {
+  const palette = TERRAIN_COLORS[room.theme];
+  return (
+    <svg viewBox="0 0 11 12" className="absolute inset-0 size-full" aria-hidden="true" shapeRendering="crispEdges">
+      <rect width="11" height="12" fill="#382b21" />
+      {room.grid.flatMap((row, y) => row.map((tile, x) => {
+        const color = tile === 'WALL' || tile === 'ROCK' ? palette.stone
+          : tile === 'WATER' ? '#437a89'
+          : tile === 'LAVA' ? '#a95039'
+          : tile === 'GRASS' || tile === 'TREE' ? '#617943'
+          : tile.startsWith('BRIDGE') ? '#bf9960'
+          : tile.startsWith('ARROW') ? '#cab781'
+          : palette.floor;
+        return <rect key={y * 11 + x} x={x} y={y + 1} width="1" height="1" fill={color} />;
+      }))}
+      <rect x={room.exitDoor.x} y="0" width="1" height="1" fill="#ffe18d" />
+    </svg>
+  );
 }
 
 const WORLDS_INFO = [
-  { id: 1, name: 'O Castelo Esmeralda', desc: 'Fortaleza real e jardins de entrada' },
-  { id: 2, name: 'Os Jardins Encantados', desc: 'Bosques mágicos, folhagens e rios' },
-  { id: 3, name: 'As Cavernas de Cristal', desc: 'Grutas com gemas bioluminescentes' },
-  { id: 4, name: 'O Templo Solar Antigo', desc: 'Relíquias de areia e canais de magma' },
-  { id: 5, name: 'A Torre Sombria do Rei Egger', desc: 'O santuário do vilão e resgate final' }
+  { id: 1, name: 'Castelo Esmeralda' },
+  { id: 2, name: 'Jardins Encantados' },
+  { id: 3, name: 'Cavernas de Cristal' },
+  { id: 4, name: 'Templo Solar' },
+  { id: 5, name: 'Torre do Rei Egger' }
 ];
 
 export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
   unlockedLevel,
   onSelectLevel,
-  onClose
+  onClose,
+  backLabel = 'Voltar'
 }) => {
+  const safeUnlockedIndex = Math.max(0, Math.min(unlockedLevel, LEVELS.length - 1));
+  const unlockedCount = Math.min(LEVELS.length, safeUnlockedIndex + 1);
+
   const [selectedWorld, setSelectedWorld] = useState<number>(() => {
-    return Math.floor((unlockedLevel - 1) / 10) + 1;
+    return LEVELS[safeUnlockedIndex]?.world ?? 1;
   });
+
+  const prevBtnRef = useRef<HTMLButtonElement>(null);
+  const nextBtnRef = useRef<HTMLButtonElement>(null);
 
   const roomsInWorld = LEVELS.filter(lvl => lvl.world === selectedWorld);
   const currentWorldInfo = WORLDS_INFO[selectedWorld - 1] || WORLDS_INFO[0];
 
+  const goPrevWorld = () => {
+    const nextWorld = Math.max(1, selectedWorld - 1);
+    setSelectedWorld(nextWorld);
+    if (nextWorld <= 1) {
+      requestAnimationFrame(() => nextBtnRef.current?.focus({ preventScroll: true }));
+    }
+  };
+
+  const goNextWorld = () => {
+    const nextWorld = Math.min(5, selectedWorld + 1);
+    setSelectedWorld(nextWorld);
+    if (nextWorld >= 5) {
+      requestAnimationFrame(() => prevBtnRef.current?.focus({ preventScroll: true }));
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fadeIn font-pixel">
-      <div className="relative w-full max-w-lg bg-slate-900 border-4 border-amber-500/70 rounded-2xl p-5 text-slate-100 shadow-2xl flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-          <div className="flex items-center gap-2">
-            <Sparkles size={16} className="text-amber-400" />
-            <span className="text-amber-300 text-xs font-bold">SELEÇÃO DE MUNDOS</span>
-            <span className="text-[10px] text-slate-400">({unlockedLevel}/50 ABERTAS)</span>
-          </div>
+    <div className="flex flex-col gap-2 min-w-0">
+      {/* Header */}
+      <div className="gba-display-panel-head">
+        <h2>Salas ({unlockedCount}/{LEVELS.length})</h2>
+      </div>
 
-          <button
-            onClick={onClose}
-            className="p-1 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-white transition-colors"
-          >
-            <X size={18} />
-          </button>
+      {/* World Carousel (1 to 5) */}
+      <div className="grid grid-cols-[36px_minmax(0,1fr)_36px] items-center gap-1.5 bg-[#0b132b] p-1.5 rounded-lg border border-[#4a64b4]/50">
+        <button
+          ref={prevBtnRef}
+          type="button"
+          aria-label="Mundo anterior"
+          disabled={selectedWorld <= 1}
+          onClick={goPrevWorld}
+          className="!min-h-[32px] !p-1 flex items-center justify-center"
+        >
+          <ChevronLeft size={16} />
+        </button>
+
+        <div className="flex flex-col items-center text-center min-w-0 px-1">
+          <span className="text-[11px] font-bold text-[#ffe18d] truncate w-full">
+            M{selectedWorld}: {currentWorldInfo.name}
+          </span>
         </div>
 
-        {/* World Carousel (1 to 5) */}
-        <div className="flex items-center justify-between bg-slate-950 p-2.5 rounded-xl border border-slate-800">
-          <button
-            disabled={selectedWorld <= 1}
-            onClick={() => setSelectedWorld(prev => Math.max(1, prev - 1))}
-            className="p-2 disabled:opacity-30 hover:bg-slate-800 rounded text-amber-400 transition-colors"
-          >
-            <ChevronLeft size={20} />
-          </button>
+        <button
+          ref={nextBtnRef}
+          type="button"
+          aria-label="Próximo mundo"
+          disabled={selectedWorld >= 5}
+          onClick={goNextWorld}
+          className="!min-h-[32px] !p-1 flex items-center justify-center"
+        >
+          <ChevronRight size={16} />
+        </button>
+      </div>
 
-          <div className="flex flex-col items-center text-center">
-            <span className="text-xs font-bold text-amber-300">
-              MUNDO {selectedWorld}: {currentWorldInfo.name}
-            </span>
-            <span className="text-[9px] text-slate-400 mt-0.5">
-              {currentWorldInfo.desc}
-            </span>
-          </div>
-
-          <button
-            disabled={selectedWorld >= 5}
-            onClick={() => setSelectedWorld(prev => Math.min(5, prev + 1))}
-            className="p-2 disabled:opacity-30 hover:bg-slate-800 rounded text-amber-400 transition-colors"
-          >
-            <ChevronRight size={20} />
-          </button>
-        </div>
-
-        {/* 10 Rooms Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 my-1">
-          {roomsInWorld.map((room) => {
-            const isUnlocked = room.id <= unlockedLevel;
-
+      {selectedWorld === 1 && (
+        <div className="relative mx-auto w-full max-w-[360px] bg-[#171624] rounded-lg"
+          style={{ aspectRatio: '6 / 5' }} role="group" aria-label="Planta do Castelo Esmeralda">
+          <svg viewBox="0 0 192 160" className="absolute inset-0 size-full pointer-events-none" aria-hidden="true">
+            {CASTLE_CORRIDORS.map(points => (
+              <polyline key={points} points={points} fill="none" stroke="#82704d" strokeWidth="3" strokeLinejoin="round" />
+            ))}
+          </svg>
+          {roomsInWorld.map((room, position) => {
+            const [x, y] = CASTLE_MAP[position];
+            const index = LEVELS.indexOf(room);
+            const locked = index > safeUnlockedIndex;
             return (
-              <button
-                key={room.id}
-                disabled={!isUnlocked}
-                onClick={() => onSelectLevel(room.id - 1)}
-                className={`p-2.5 rounded-xl border text-left flex items-center justify-between transition-all ${
-                  isUnlocked
-                    ? 'bg-slate-800/80 hover:bg-slate-700/80 active:bg-slate-900 border-amber-500/40 hover:border-amber-400 hover:scale-[1.01]'
-                    : 'bg-slate-950/60 border-slate-800 opacity-50 cursor-not-allowed'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <div
-                    className={`w-8 h-8 rounded-lg flex items-center justify-center text-[10px] font-bold ${
-                      isUnlocked
-                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                        : 'bg-slate-800 text-slate-500'
-                    }`}
-                  >
-                    {room.world}-{room.roomNumber}
-                  </div>
-
-                  <div className="flex flex-col">
-                    <span className="text-[11px] font-bold text-slate-100 truncate max-w-[120px]">
-                      {room.name}
-                    </span>
-                    <span className="text-[8px] text-slate-400 truncate max-w-[120px]">
-                      Sala {room.id}
-                    </span>
-                  </div>
-                </div>
-
-                {isUnlocked ? (
-                  <Play size={12} className="text-emerald-400" fill="currentColor" />
-                ) : (
-                  <Lock size={12} className="text-slate-600" />
-                )}
+              <button key={room.id} type="button" disabled={locked}
+                aria-label={room.name + ' (M1-' + room.roomNumber + ')' + (locked ? ', bloqueada' : '')}
+                title={room.name} onClick={() => onSelectLevel(index)}
+                className="absolute -translate-x-1/2 -translate-y-1/2 overflow-hidden !min-h-0 !p-0 flex items-end justify-end !text-[11px]"
+                style={{ left: (x + 0.5) / 6 * 100 + '%', top: (y + 0.5) / 5 * 100 + '%', width: '15%', height: '18%' }}>
+                <ChamberThumbnail room={room} />
+                <span className="relative z-10 flex items-center gap-0.5 rounded bg-black/85 px-1 text-white">
+                  {room.roomNumber}{locked && <Lock size={9} aria-hidden="true" />}
+                </span>
               </button>
             );
           })}
         </div>
+      )}
 
-        {/* Back Button */}
-        <button
-          onClick={onClose}
-          className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-900 border border-slate-700 rounded-xl text-xs text-slate-300 transition-colors"
-        >
-          VOLTAR AO MENU
-        </button>
+      {/* Room list with full names */}
+      <div className="grid grid-cols-2 gap-1.5 min-w-0">
+        {roomsInWorld.map((room) => {
+          const roomIndex = LEVELS.indexOf(room);
+          const isUnlocked = roomIndex <= safeUnlockedIndex;
+
+          return (
+            <button
+              key={room.id}
+              type="button"
+              disabled={!isUnlocked}
+              onClick={() => onSelectLevel(roomIndex)}
+              className="!min-h-[38px] !px-2 !py-1.5 !text-left flex items-center justify-between gap-1.5 min-w-0"
+            >
+              <div className="flex flex-col min-w-0">
+                <span className="text-[11px] font-bold text-[#ffe18d] leading-tight">
+                  M{room.world}-{room.roomNumber}
+                </span>
+                <span className="text-[9px] text-[#c7d6fa] truncate leading-tight">
+                  {room.name}
+                </span>
+              </div>
+
+              {isUnlocked ? (
+                <Play size={11} className="text-[#63d6a2] shrink-0" fill="currentColor" />
+              ) : (
+                <Lock size={11} className="text-slate-400 shrink-0" />
+              )}
+            </button>
+          );
+        })}
       </div>
+
+      {/* Back Button */}
+      {onClose && (
+        <button type="button" onClick={onClose} className="w-full">
+          {backLabel}
+        </button>
+      )}
     </div>
   );
 };

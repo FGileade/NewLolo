@@ -378,13 +378,13 @@ export const DioramaCanvas: React.FC<DioramaCanvasProps> = ({ liveRef, heroSkin 
             wall.add(wallEdges);
             terrainGroup.add(wall);
           } else if (tile === 'TREE') {
-            const tree = createTreeModel(theme);
+            const tree = createTreeModel(theme, pack.tree);
             tree.position.set(wx, 0, wz);
             const s = 0.94 + ((c * 7 + r * 13) % 5) * 0.03;
             tree.scale.setScalar(s);
             terrainGroup.add(tree);
           } else if (tile === 'ROCK') {
-            const rock = createRockModel(theme);
+            const rock = createRockModel(theme, pack.wallSide);
             rock.position.set(wx, 0, wz);
             rock.rotation.y = ((c * 11 + r * 7) % 6) * 1.05;
             terrainGroup.add(rock);

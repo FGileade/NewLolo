@@ -35,9 +35,35 @@ import { sound } from './sound';
 const SAVE_KEY = 'NEW_LOLO_GBA_SAVE_V2';
 
 interface SavedProgress {
+  firstRoomId?: number;
   unlockedLevel: number;
   currentLevelIndex: number;
   highScore: number;
+}
+
+export interface UseGameEngineOptions {
+  keyboardBlocked?: boolean;
+  onPauseShortcut?: () => void;
+  onMuteShortcut?: () => void;
+}
+
+function readSavedProgress(): { unlockedLevel: number; highScore: number } {
+  try {
+    const savedStr = localStorage.getItem(SAVE_KEY);
+    if (savedStr) {
+      const saved: SavedProgress = JSON.parse(savedStr);
+      // Older saves include M1-1 at index zero.
+      const offset = saved.firstRoomId === LEVELS[0].id ? 0 : 1;
+      const safeUnlocked = Math.max(0, Math.min((saved.unlockedLevel || 0) - offset, LEVELS.length - 1));
+      return {
+        unlockedLevel: safeUnlocked,
+        highScore: saved.highScore || 0
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { unlockedLevel: 0, highScore: 0 };
 }
 
 const DIR_DELTA: Record<Direction, { dx: number; dy: number }> = {
@@ -86,6 +112,7 @@ function buildLiveState(level: RoomDefinition, lives: number, score: number): Li
       targetY: py,
       dir: startDir,
       isMoving: false,
+      isPushing: false,
       moveProgress: 1,
       moveDuration: 125,
       shots: 0,
@@ -150,12 +177,19 @@ function buildLiveState(level: RoomDefinition, lives: number, score: number): Li
   };
 }
 
-export function useGameEngine() {
-  const [screen, setScreen] = useState<GameScreen>('TITLE');
+export function useGameEngine(options?: UseGameEngineOptions) {
+  const [screen, setScreenState] = useState<GameScreen>('TITLE');
   const [currentLevelIndex, setCurrentLevelIndex] = useState<number>(0);
-  const [unlockedLevel, setUnlockedLevel] = useState<number>(0);
-  const [highScore, setHighScore] = useState<number>(0);
+  const [unlockedLevel, setUnlockedLevel] = useState<number>(() => readSavedProgress().unlockedLevel);
+  const [highScore, setHighScore] = useState<number>(() => readSavedProgress().highScore);
   const [crtEnabled, setCrtEnabled] = useState<boolean>(false);
+
+  const keyboardBlockedRef = useRef<boolean>(Boolean(options?.keyboardBlocked));
+  keyboardBlockedRef.current = Boolean(options?.keyboardBlocked);
+  const onPauseShortcutRef = useRef<(() => void) | undefined>(options?.onPauseShortcut);
+  onPauseShortcutRef.current = options?.onPauseShortcut;
+  const onMuteShortcutRef = useRef<(() => void) | undefined>(options?.onMuteShortcut);
+  onMuteShortcutRef.current = options?.onMuteShortcut;
 
   // Live 60fps mutable state read directly by GameCanvas
   const liveRef = useRef<LiveRenderState>(buildLiveState(LEVELS[0], 5, 0));
@@ -183,6 +217,17 @@ export function useGameEngine() {
   const highScoreRef = useRef<number>(highScore);
   highScoreRef.current = highScore;
 
+  // Progresso trazido da nuvem (conta Gileade): só soma, nunca tira salas liberadas.
+  useEffect(() => {
+    const onProgress = () => {
+      const saved = readSavedProgress();
+      setUnlockedLevel((prev) => Math.max(prev, saved.unlockedLevel));
+      setHighScore((prev) => Math.max(prev, saved.highScore));
+    };
+    window.addEventListener('newlolo:progress', onProgress);
+    return () => window.removeEventListener('newlolo:progress', onProgress);
+  }, []);
+
   const historyRef = useRef<HistorySnapshot[]>([]);
   const lastMoveRequestRef = useRef<number>(0);
   const bufferedDirRef = useRef<Direction | null>(null);
@@ -195,6 +240,11 @@ export function useGameEngine() {
     toY: number;
   } | null>(null);
   const pendingTimeoutRef = useRef<number | null>(null);
+  const pendingTransitionRef = useRef<
+    | { kind: 'DEATH'; remainingMs: number; startedAt: number | null }
+    | { kind: 'VICTORY'; remainingMs: number; startedAt: number | null; nextIdx: number; lives: number; score: number }
+    | null
+  >(null);
   const laserCooldownRef = useRef<number>(0);
 
   const syncHud = useCallback(() => {
@@ -213,20 +263,10 @@ export function useGameEngine() {
     }
   }, []);
 
-  // Load saved progress on mount
-  useEffect(() => {
-    try {
-      const savedStr = localStorage.getItem(SAVE_KEY);
-      if (savedStr) {
-        const saved: SavedProgress = JSON.parse(savedStr);
-        const safeUnlocked = Math.max(0, Math.min(saved.unlockedLevel || 0, LEVELS.length - 1));
-        setUnlockedLevel(safeUnlocked);
-        setHighScore(saved.highScore || 0);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
+  const clearPendingTransition = useCallback(() => {
+    clearPendingTimeout();
+    pendingTransitionRef.current = null;
+  }, [clearPendingTimeout]);
 
   const saveProgress = useCallback((unlocked: number, currentIdx: number, scoreVal: number) => {
     try {
@@ -238,11 +278,13 @@ export function useGameEngine() {
       unlockedLevelRef.current = nextUnlocked;
 
       const data: SavedProgress = {
+        firstRoomId: LEVELS[0].id,
         unlockedLevel: nextUnlocked,
         currentLevelIndex: currentIdx,
         highScore: nextHigh
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      window.dispatchEvent(new Event('newlolo:save'));
     } catch {
       // ignore storage errors
     }
@@ -250,7 +292,7 @@ export function useGameEngine() {
 
   // Load or reset a specific level
   const loadLevel = useCallback((index: number, preserveLives?: number, preserveScore?: number) => {
-    clearPendingTimeout();
+    clearPendingTransition();
     const safeIndex = Math.max(0, Math.min(index, LEVELS.length - 1));
     const level = LEVELS[safeIndex];
     const nextLives = preserveLives !== undefined ? preserveLives : liveRef.current.player.lives;
@@ -266,7 +308,63 @@ export function useGameEngine() {
     levelIdxRef.current = safeIndex;
     syncHud();
     sound.startBgm(level.theme);
-  }, [clearPendingTimeout, syncHud]);
+  }, [clearPendingTransition, syncHud]);
+
+  const pausePendingTransition = useCallback(() => {
+    clearPendingTimeout();
+    const transition = pendingTransitionRef.current;
+    if (transition && transition.startedAt !== null) {
+      const elapsed = Math.max(0, performance.now() - transition.startedAt);
+      transition.remainingMs = Math.max(0, transition.remainingMs - elapsed);
+      transition.startedAt = null;
+    }
+  }, [clearPendingTimeout]);
+
+  const resumePendingTransition = useCallback(() => {
+    const transition = pendingTransitionRef.current;
+    if (!transition || pendingTimeoutRef.current !== null || screenRef.current !== 'PLAYING') return;
+
+    transition.startedAt = performance.now();
+    pendingTimeoutRef.current = window.setTimeout(() => {
+      pendingTimeoutRef.current = null;
+      if (screenRef.current !== 'PLAYING') return;
+      const active = pendingTransitionRef.current;
+      if (!active) return;
+      pendingTransitionRef.current = null;
+
+      if (active.kind === 'DEATH') {
+        const nextLives = liveRef.current.player.lives - 1;
+        if (nextLives <= 0) {
+          sound.stopBgm();
+          screenRef.current = 'GAME_OVER';
+          setScreenState('GAME_OVER');
+        } else {
+          loadLevel(levelIdxRef.current, nextLives, liveRef.current.player.score);
+        }
+      } else {
+        if (active.nextIdx >= LEVELS.length) {
+          sound.stopBgm();
+          screenRef.current = 'ALL_CLEAR';
+          setScreenState('ALL_CLEAR');
+        } else {
+          loadLevel(active.nextIdx, active.lives, active.score);
+        }
+      }
+    }, Math.max(0, transition.remainingMs));
+  }, [loadLevel]);
+
+  const setScreen = useCallback((next: GameScreen | ((prev: GameScreen) => GameScreen)) => {
+    const resolved = typeof next === 'function' ? next(screenRef.current) : next;
+    screenRef.current = resolved;
+    if (resolved === 'PAUSED') {
+      pausePendingTransition();
+    } else if (resolved === 'PLAYING') {
+      resumePendingTransition();
+    } else {
+      clearPendingTransition();
+    }
+    setScreenState(resolved);
+  }, [clearPendingTransition, pausePendingTransition, resumePendingTransition]);
 
   // Save Undo snapshot
   const pushHistory = useCallback(() => {
@@ -324,6 +422,7 @@ export function useGameEngine() {
     s.player.powerAvailable = prev.player.powerAvailable;
     s.player.powerUsed = prev.player.powerUsed;
     s.player.isMoving = false;
+    s.player.isPushing = false;
     s.player.moveProgress = 1;
 
     s.hearts.forEach(h => {
@@ -381,22 +480,22 @@ export function useGameEngine() {
     sound.playDeath();
     s.player.isDead = true;
     s.player.isMoving = false;
+    s.player.isPushing = false;
     s.player.deathReason = reason;
     bufferedDirRef.current = null;
     activePushRef.current = null;
     syncHud();
 
-    clearPendingTimeout();
-    pendingTimeoutRef.current = window.setTimeout(() => {
-      const nextLives = liveRef.current.player.lives - 1;
-      if (nextLives <= 0) {
-        sound.stopBgm();
-        setScreen('GAME_OVER');
-      } else {
-        loadLevel(levelIdxRef.current, nextLives, liveRef.current.player.score);
-      }
-    }, 1250);
-  }, [clearPendingTimeout, loadLevel, syncHud]);
+    clearPendingTransition();
+    pendingTransitionRef.current = {
+      kind: 'DEATH',
+      remainingMs: 1250,
+      startedAt: null
+    };
+    if (screenRef.current === 'PLAYING') {
+      resumePendingTransition();
+    }
+  }, [clearPendingTransition, resumePendingTransition, syncHud]);
 
   // Trigger room clear victory
   const triggerVictory = useCallback(() => {
@@ -408,6 +507,7 @@ export function useGameEngine() {
     s.player.score = newScore;
     s.player.isVictory = true;
     s.player.isMoving = false;
+    s.player.isPushing = false;
     bufferedDirRef.current = null;
     activePushRef.current = null;
     syncHud();
@@ -415,16 +515,19 @@ export function useGameEngine() {
     const nextIdx = levelIdxRef.current + 1;
     saveProgress(nextIdx, nextIdx, newScore);
 
-    clearPendingTimeout();
-    pendingTimeoutRef.current = window.setTimeout(() => {
-      if (nextIdx >= LEVELS.length) {
-        sound.stopBgm();
-        setScreen('ALL_CLEAR');
-      } else {
-        loadLevel(nextIdx, s.player.lives, newScore);
-      }
-    }, 1500);
-  }, [clearPendingTimeout, loadLevel, saveProgress, syncHud]);
+    clearPendingTransition();
+    pendingTransitionRef.current = {
+      kind: 'VICTORY',
+      remainingMs: 1500,
+      startedAt: null,
+      nextIdx,
+      lives: s.player.lives,
+      score: newScore
+    };
+    if (screenRef.current === 'PLAYING') {
+      resumePendingTransition();
+    }
+  }, [clearPendingTransition, resumePendingTransition, saveProgress, syncHud]);
 
   // Helper: authentic Lolo line-of-sight blocker check
   // ONLY Walls, Rocks, Emerald Blocks, Land Eggs, and active/sleeping Enemies block beams & shots!
@@ -640,97 +743,13 @@ export function useGameEngine() {
       return;
     }
 
-    // 7. Pushable Emerald Framer block
-    const emerald = s.emeralds.find(e => e.x === nx && e.y === ny);
-    if (emerald) {
-      const bx = nx + dx;
-      const by = ny + dy;
-      if (!canPushTarget(s, bx, by, dir, false)) {
-        return;
-      }
-      pushHistory();
-      sound.playPush();
-      const oldEx = emerald.x;
-      const oldEy = emerald.y;
-      emerald.x = bx;
-      emerald.y = by;
-      emerald.renderX = oldEx;
-      emerald.renderY = oldEy;
+    if (s.emeralds.some(block => block.x === nx && block.y === ny)) return;
 
-      activePushRef.current = {
-        kind: 'EMERALD',
-        id: emerald.id,
-        fromX: oldEx,
-        fromY: oldEy,
-        toX: bx,
-        toY: by
-      };
-
-      s.player.fromX = px;
-      s.player.fromY = py;
-      s.player.x = nx;
-      s.player.y = ny;
-      s.player.targetX = nx;
-      s.player.targetY = ny;
-      s.player.isMoving = true;
-      s.player.moveProgress = 0;
-      s.player.moveDuration = currTile === 'SAND' || destTile === 'SAND' ? 235 : 145;
-      checkTileInteractions(nx, ny);
-      return;
-    }
-
-    // 8. Enemy collision / Pushable Land Egg / Sleeping Leeper
     const enemy = s.enemies.find(
       en => !en.isFlownAway && !en.vanished && !en.isInWater && en.x === nx && en.y === ny
     );
     if (enemy) {
-      if (enemy.isEgg) {
-        // Push Egg on land (or push into WATER to create a floating raft!)
-        const bx = nx + dx;
-        const by = ny + dy;
-        if (!canPushTarget(s, bx, by, dir, true)) {
-          return;
-        }
-        pushHistory();
-        const pushIntoWater = s.grid[by][bx] === 'WATER';
-        if (pushIntoWater) {
-          sound.playEggSplash();
-          enemy.isInWater = true;
-          enemy.waterTimer = 9000; // 9 seconds floating raft
-          enemy.eggTimer = undefined;
-          enemy.eggWobble = false;
-        } else {
-          sound.playPush();
-        }
-
-        const oldEx = enemy.x;
-        const oldEy = enemy.y;
-        enemy.x = bx;
-        enemy.y = by;
-        enemy.renderX = oldEx;
-        enemy.renderY = oldEy;
-
-        activePushRef.current = {
-          kind: 'EGG',
-          id: enemy.id,
-          fromX: oldEx,
-          fromY: oldEy,
-          toX: bx,
-          toY: by
-        };
-
-        s.player.fromX = px;
-        s.player.fromY = py;
-        s.player.x = nx;
-        s.player.y = ny;
-        s.player.targetX = nx;
-        s.player.targetY = ny;
-        s.player.isMoving = true;
-        s.player.moveProgress = 0;
-        s.player.moveDuration = currTile === 'SAND' || destTile === 'SAND' ? 235 : 145;
-        checkTileInteractions(nx, ny);
-        return;
-      }
+      if (enemy.isEgg) return;
 
       // Sleeping Leeper acts as an immovable solid wall!
       if (enemy.isSleepingObstacle) {
@@ -777,6 +796,79 @@ export function useGameEngine() {
 
     checkTileInteractions(nx, ny);
   }, [checkTileInteractions, pushHistory, triggerDeath, triggerVictory]);
+
+  const moveObject = useCallback((pull: boolean) => {
+    const s = liveRef.current;
+    const player = s.player;
+    if (screenRef.current !== 'PLAYING' || player.isDead || player.isVictory || player.isMoving) return;
+
+    const { dir, x, y } = player;
+    const { dx, dy } = DIR_DELTA[dir];
+    const frontX = x + dx;
+    const frontY = y + dy;
+    const block = s.emeralds.find(item => item.x === frontX && item.y === frontY);
+    const egg = s.enemies.find(item => item.x === frontX && item.y === frontY &&
+      item.isEgg && !item.isInWater && !item.isFlownAway && !item.vanished);
+    const object = block ?? egg;
+    if (!object) return;
+
+    const travel = pull ? ({ UP: 'DOWN', DOWN: 'UP', LEFT: 'RIGHT', RIGHT: 'LEFT' } as const)[dir] : dir;
+    const step = DIR_DELTA[travel];
+    const nextX = x + step.dx;
+    const nextY = y + step.dy;
+    const objectX = frontX + step.dx;
+    const objectY = frontY + step.dy;
+    const currentTile = s.grid[y][x];
+    const nextTile = s.grid[nextY]?.[nextX];
+    const objectTile = s.grid[frontY]?.[frontX];
+    if (!nextTile || !objectTile || isArrowBlocking(currentTile, travel) ||
+        isArrowBlocking(nextTile, travel) || isArrowBlocking(objectTile, travel)) return;
+    if (!canPushTarget(s, objectX, objectY, travel, Boolean(egg) && !pull)) return;
+
+    if (pull && (
+      nextTile === 'WALL' || nextTile === 'ROCK' || nextTile === 'TREE' ||
+      nextTile === 'LAVA' || nextTile === 'WATER' ||
+      (s.chest.x === nextX && s.chest.y === nextY && !s.chest.isOpen) ||
+      s.emeralds.some(item => item.x === nextX && item.y === nextY) ||
+      s.enemies.some(item => !item.isFlownAway && !item.vanished && item.x === nextX && item.y === nextY)
+    )) return;
+
+    pushHistory();
+    if (egg && s.grid[objectY][objectX] === 'WATER') {
+      sound.playEggSplash();
+      egg.isInWater = true;
+      egg.waterTimer = 9000;
+      egg.eggTimer = undefined;
+      egg.eggWobble = false;
+    } else {
+      sound.playPush();
+    }
+
+    activePushRef.current = {
+      kind: block ? 'EMERALD' : 'EGG',
+      id: object.id,
+      fromX: frontX,
+      fromY: frontY,
+      toX: objectX,
+      toY: objectY,
+    };
+    object.x = objectX;
+    object.y = objectY;
+    object.renderX = frontX;
+    object.renderY = frontY;
+    bufferedDirRef.current = null;
+    player.fromX = x;
+    player.fromY = y;
+    player.x = player.targetX = nextX;
+    player.y = player.targetY = nextY;
+    player.isMoving = player.isPushing = true;
+    player.moveProgress = 0;
+    player.moveDuration = currentTile === 'SAND' || nextTile === 'SAND' ? 235 : 145;
+    checkTileInteractions(nextX, nextY);
+  }, [checkTileInteractions, pushHistory]);
+
+  const pushObject = useCallback(() => moveObject(false), [moveObject]);
+  const pullObject = useCallback(() => moveObject(true), [moveObject]);
 
   // Public move handler (handles single-step throttle + crisp input buffering)
   const movePlayer = useCallback((dir: Direction) => {
@@ -875,24 +967,25 @@ export function useGameEngine() {
 
   const resetRoom = useCallback(() => {
     if (screenRef.current !== 'PLAYING' && screenRef.current !== 'PAUSED') return;
+    if (liveRef.current.player.isDead || liveRef.current.player.isVictory) return;
     sound.playSelect();
-    setScreen('PLAYING');
     loadLevel(levelIdxRef.current, liveRef.current.player.lives, liveRef.current.player.score);
-  }, [loadLevel]);
+    setScreen('PLAYING');
+  }, [loadLevel, setScreen]);
 
   const startGame = useCallback((startIndex: number = 0) => {
     sound.enableAudio();
     sound.playSelect();
     loadLevel(startIndex, 5, 0);
     setScreen('PLAYING');
-  }, [loadLevel]);
+  }, [loadLevel, setScreen]);
 
   const continueGame = useCallback(() => {
     sound.enableAudio();
     sound.playSelect();
     loadLevel(unlockedLevelRef.current, 5, 0);
     setScreen('PLAYING');
-  }, [loadLevel]);
+  }, [loadLevel, setScreen]);
 
   // --- MAIN 60FPS DETERMINISTIC SIMULATION LOOP ---
   useEffect(() => {
@@ -946,6 +1039,7 @@ export function useGameEngine() {
 
             if (s.player.moveProgress >= 1) {
               s.player.isMoving = false;
+              s.player.isPushing = false;
               s.player.renderX = s.player.x;
               s.player.renderY = s.player.y;
               if (activePushRef.current) {
@@ -1469,9 +1563,10 @@ export function useGameEngine() {
   // Keyboard Controls
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (screenRef.current !== 'PLAYING') return;
+      if (screenRef.current !== 'PLAYING' || keyboardBlockedRef.current) return;
 
       const key = e.key.toLowerCase();
+      if ((key === 'enter' || key === ' ') && e.target instanceof HTMLElement && e.target.closest('button, a, input, select')) return;
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
         e.preventDefault();
       }
@@ -1480,25 +1575,34 @@ export function useGameEngine() {
       else if (key === 'arrowdown' || key === 's') movePlayer('DOWN');
       else if (key === 'arrowleft' || key === 'a') movePlayer('LEFT');
       else if (key === 'arrowright' || key === 'd') movePlayer('RIGHT');
-      else if (key === 'z' || key === ' ' || key === 'enter') shootMagic();
-      else if (key === 'c' || key === 'e') useSpecialPower();
-      else if (key === 'x' || key === 'r') resetRoom();
-      else if (key === 'u' || key === 'backspace') undo();
-      else if (key === 'escape' || key === 'p') setScreen('PAUSED');
-      else if (key === 'm') sound.toggleMute();
+      else if (key === 'z' && !e.repeat) pushObject();
+      else if (key === 'x' && !e.repeat) pullObject();
+      else if (key === 'q' && !e.repeat) shootMagic();
+      else if (key === 'e' && !e.repeat) useSpecialPower();
+      else if (key === 'escape' || key === 'p') {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (onPauseShortcutRef.current) onPauseShortcutRef.current();
+        else setScreen('PAUSED');
+      }
+      else if (key === 'm') {
+        if (e.repeat) return;
+        if (onMuteShortcutRef.current) onMuteShortcutRef.current();
+        else sound.toggleMute();
+      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [movePlayer, shootMagic, useSpecialPower, resetRoom, undo]);
+  }, [movePlayer, pushObject, pullObject, shootMagic, useSpecialPower, setScreen]);
 
   // Cleanup on unmount
   useEffect(() => {
     return () => {
-      clearPendingTimeout();
+      clearPendingTransition();
       sound.stopBgm();
     };
-  }, [clearPendingTimeout]);
+  }, [clearPendingTransition]);
 
   return {
     screen,
@@ -1513,6 +1617,8 @@ export function useGameEngine() {
     player: hudState.player,
     hearts: hudState.hearts,
     movePlayer,
+    pushObject,
+    pullObject,
     shootMagic,
     useSpecialPower,
     resetRoom,

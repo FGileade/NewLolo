@@ -1,0 +1,3 @@
+{
+  "rewrites": [{ "source": "/sso/:passo", "destination": "/index.html" }]
+}

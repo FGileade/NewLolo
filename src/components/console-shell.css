@@ -1,0 +1,302 @@
+/* Adapt the shared 3:2 display to a square puzzle board. */
+.lolo-console-page {
+  min-height: 100dvh;
+  background: #0b0e1a;
+}
+#lolo-console .gba-tela {
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  isolation: isolate;
+}
+.gba-lolo-board {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  background: #0c0e14;
+  line-height: normal;
+}
+.gba-tela:has(.gba-lolo-status) .gba-lolo-board {
+  inset-block-start: 24px;
+}
+.gba-lolo-status {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 3px;
+  background: #11182b;
+  color: #d7e2ff;
+  font: 600 clamp(9px, 2.5vw, 12px)/1.3 ui-monospace, monospace;
+  white-space: nowrap;
+}
+.gba-lolo-stage {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.gba-lolo-stage > div:first-child,
+#lolo-console .gba-lolo-stage canvas {
+  width: 100% !important;
+  height: 100% !important;
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.gba-lolo-screen {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  line-height: normal;
+}
+.gba-lolo-hint {
+  position: absolute;
+  z-index: 4;
+  inset: auto 6px 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--con-label);
+  border-radius: 6px;
+  background: #11182bf2;
+  color: #fff1cf;
+  font: 600 12px/1.4 system-ui, sans-serif;
+}
+.gba-lolo-notice {
+  position: absolute;
+  z-index: 5;
+  inset: auto 6px 6px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--con-label);
+  border-radius: 6px;
+  background: #11182bf2;
+  color: #fff1cf;
+  font: 600 12px/1.4 system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+#lolo-console .gba-logo {
+  pointer-events: auto;
+}
+.gba-logo-img {
+  display: block;
+  width: clamp(56px, 16vw, 76px);
+  aspect-ratio: 455 / 497;
+  background: #54a5f6;
+  mask: url('./gileade-console-logo.png') center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px #0007);
+}
+#lolo-console #campaign .lolo-title-art {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: linear-gradient(180deg, #080f2580, transparent 48%, #0a0e1ab0),
+    url('/assets/castle-night/title-courtyard.png') center / cover no-repeat #101c38;
+  image-rendering: pixelated;
+}
+.lolo-title-hero {
+  width: auto;
+  height: 20%;
+  aspect-ratio: 1;
+  transform: translateY(105%);
+  image-rendering: pixelated;
+}
+.lolo-title-name {
+  position: absolute;
+  z-index: 1;
+  inset: 4% 10% auto;
+  height: 38%;
+  margin: 0;
+  pointer-events: none;
+}
+.lolo-title-name img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+#lolo-console #campaign[data-screen=press] .main-menu {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+#lolo-console #j-painel {
+  z-index: 8;
+  padding-top: max(36px, env(safe-area-inset-top));
+  line-height: 1.45;
+}
+#lolo-console #j-painel .console-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+#lolo-console #j-painel .console-menu-header h2 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#lolo-console #j-painel .console-menu-header button {
+  flex: 0 0 auto;
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+}
+#lolo-console .gba-menu-tabs {
+  display: flex;
+  flex-wrap: wrap;
+}
+#lolo-console .gba-menu-tabs button {
+  flex: 1 1 auto;
+}
+.gba-menu-panel,
+.gba-panel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gba-display-panel-head {
+  display: none;
+}
+#lolo-console .gba-panel-hero-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lolo-menu-hints {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid #ffffff26;
+  padding-top: 6px;
+}
+#lolo-console .lolo-menu-hints button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  background: transparent;
+}
+.lolo-menu-hints kbd {
+  min-width: 22px;
+  padding-inline: 4px;
+  border: 1px solid var(--con-label);
+  border-radius: 20px;
+  color: var(--con-label);
+  text-align: center;
+  font: inherit;
+}
+.lolo-settings-summary {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding-block: 6px 8px;
+  border-bottom: 1px solid #ffffff26;
+}
+.lolo-settings-portrait {
+  width: clamp(70px, 27vw, 112px);
+  aspect-ratio: 1;
+  object-fit: contain;
+  padding: 10px;
+  border: 1px solid var(--con-label);
+  border-radius: 8px;
+  background: radial-gradient(#23394f, #101828);
+}
+.lolo-settings-summary strong {
+  font-size: 1.12rem;
+  font-weight: 500;
+}
+
+@media (orientation: portrait) {
+  #lolo-console .gba-tela:has(.gba-lolo-stage) {
+    box-sizing: border-box;
+    height: 50dvh;
+    aspect-ratio: auto;
+  }
+
+  #lolo-console:has(.gba-lolo-stage) {
+    row-gap: clamp(6px, 1.4dvh, 12px);
+  }
+
+  #lolo-console:has(.gba-lolo-stage) :is([data-area=l], [data-area=r]) {
+    margin-top: 0;
+  }
+}
+
+#lolo-console .gba-tela:has(.gba-lolo-stage) {
+  --game-hud-height: clamp(30px, 6dvh, 42px);
+  background-color: #0e1726;
+}
+
+.gba-tela:has(.gba-lolo-stage) .gba-lolo-status {
+  box-sizing: border-box;
+  height: var(--game-hud-height);
+  padding: 0 4px;
+  gap: 4px;
+  color: #f0f5ff;
+  font: 600 clamp(9px, 2.45cqw, 14px)/1.15 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.gba-tela:has(.gba-lolo-status):has(.gba-lolo-stage) .gba-lolo-board {
+  inset-block-start: var(--game-hud-height);
+}
+
+@media (orientation: landscape) {
+  #lolo-console .gba-tela:has(.gba-lolo-stage) {
+    box-sizing: border-box;
+    width: min(100cqw, calc(100cqh - var(--game-hud-height)));
+    height: auto;
+    aspect-ratio: auto;
+    margin: 0;
+  }
+
+  #lolo-console .gba-tela:has(.gba-lolo-stage) .gba-lolo-board {
+    position: relative;
+    inset: auto;
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    margin-top: var(--game-hud-height);
+  }
+
+  #lolo-console .gba-tela:has(.gba-lolo-stage) .gba-lolo-stage {
+    width: 100%;
+    height: 100%;
+  }
+
+  .gba-tela:has(.gba-lolo-stage) .gba-lolo-status {
+    font-size: clamp(9px, 2.5cqw, 14px);
+  }
+}
+
+@media (orientation: portrait) and (max-height: 650px) {
+  #lolo-console .gba-tela:has(.gba-lolo-stage) {
+    height: 45dvh;
+  }
+}
+
+#lolo-console {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#lolo-console .gba-lolo-stage,
+#lolo-console .gba-lolo-status {
+  touch-action: none;
+  pointer-events: none;
+}
+
+#lolo-console .gba-tela {
+  touch-action: none;
+}
+
+#lolo-console .pausa-panel {
+  touch-action: pan-y;
+}
