@@ -2,7 +2,7 @@ import type { WorldTheme } from './types';
 
 const TILE = 64;
 const SOURCE = '/assets/castle-night/terreno-mundos.png';
-const TILESET_TOP_DOWN = '/assets/aistudio/Top-Down_2D_Pixel_Art_Tileset_Collection__1__8d1eb005.jpeg';
+const TILESET_SOLARPUNK = '/assets/aistudio/Solarpunk_Environment_Pack_a5397999.jpeg';
 
 const ATLAS = {
   earth: 0,
@@ -16,6 +16,8 @@ const ATLAS = {
   tuft: 8,
   rock: 9,
   sand: 1,
+  water: 2,
+  lilyPad: 8,
 } as const;
 export type Material = keyof typeof ATLAS;
 
@@ -26,143 +28,105 @@ interface Box {
   h: number;
 }
 
-export const TERRAIN_COLORS: Record<WorldTheme, { floor: string; stone: string; wall: string }> = {
-  CASTLE: { floor: '#a88456', stone: '#7a736d', wall: '#666b78' },
-  GARDENS: { floor: '#8f7d58', stone: '#68765b', wall: '#556e54' },
-  CRYSTAL_CAVERN: { floor: '#586985', stone: '#64768c', wall: '#485b73' },
-  SUN_TEMPLE: { floor: '#c4834b', stone: '#b06d45', wall: '#a85a38' },
-  SHADOW_TOWER: { floor: '#594566', stone: '#5e4c6b', wall: '#4d3559' },
+export const TERRAIN_COLORS: Record<WorldTheme, { floor: string; stone: string; wall: string; water: string }> = {
+  CASTLE: { floor: '#b89f78', stone: '#7d7b78', wall: '#5e687c', water: '#2b7b96' },
+  GARDENS: { floor: '#9c7e56', stone: '#68785c', wall: '#557056', water: '#22969c' },
+  CRYSTAL_CAVERN: { floor: '#4f6484', stone: '#5b7090', wall: '#3e516e', water: '#266b96' },
+  SUN_TEMPLE: { floor: '#c47948', stone: '#b06d45', wall: '#9f5734', water: '#d15a26' },
+  SHADOW_TOWER: { floor: '#4b385e', stone: '#59456b', wall: '#3d284f', water: '#463168' },
 };
 
-// Pure top-down orthogonal regions on the 736x736 Top-Down 2D Pixel Art Tileset Collection.
-// Exact tile/prop bounds are refined automatically by non-white pixel scanning (zero white seams,
-// zero isometric diamond bases).
-const TOP_DOWN_REGIONS = {
-  // Sanctuary Grass (vibrant emerald, never used as normal floor!)
-  grassRich: { x: 6, y: 23, w: 40, h: 42 },
-  grassFlower: { x: 83, y: 23, w: 40, h: 42 },
+// Unified pure top-down 8x8 grid regions on the 735x809 Solarpunk Environment Pack.
+// Studio background is uniform rgb(229, 234, 227) across all cells; exact bounds verified by pixel scan.
+const SOLARPUNK_REGIONS = {
+  // Row 2 — Seamless square top-down ground tiles (~60x58 px each, inset 4 px to remove anti-aliased edge)
+  grass: { x: 16, y: 232, w: 60, h: 58 },
+  cloverGrass: { x: 108, y: 232, w: 60, h: 58 },
+  flowerGrass: { x: 198, y: 232, w: 63, h: 58 },
+  dirt: { x: 292, y: 233, w: 60, h: 57 },
+  sand: { x: 384, y: 233, w: 59, h: 57 },
+  gravel: { x: 474, y: 232, w: 62, h: 58 },
+  terracottaPaving: { x: 567, y: 232, w: 60, h: 58 },
+  stonePaving: { x: 660, y: 232, w: 60, h: 58 },
 
-  // Gardens normal walkable paths (warm earthy moss/soil — distinct from emerald safe GRASS!)
-  gardenPath: { x: 165, y: 63, w: 40, h: 42 },
-  gardenPathAlt: { x: 165, y: 23, w: 40, h: 42 },
+  // Row 4 — Water & Wooden Bridge Deck
+  clearWater: { x: 15, y: 433, w: 62, h: 59 },
+  deepWater: { x: 104, y: 434, w: 65, h: 58 },
+  // Pure wooden plank deck + side rails isolated from vertical_bridge (zero teal water pixels)
+  bridgeDeck: { x: 581, y: 434, w: 31, h: 56 },
 
-  // Sun Temple normal walkable floor (carved sandstone slabs — distinct from smooth dune SAND!)
-  templeFloor: { x: 324, y: 63, w: 40, h: 42 },
-  templeFloorAlt: { x: 246, y: 63, w: 40, h: 42 },
-
-  // Dedicated Slow Sand (smooth golden desert sand, zero stone joints!)
-  desertSand: { x: 246, y: 23, w: 40, h: 42 },
-
-  // Shadow Tower normal walkable floor (unified dark violet stone family)
-  shadowFloor: { x: 525, y: 63, w: 40, h: 42 },
-  shadowFloorAlt: { x: 486, y: 23, w: 40, h: 42 },
-
-  // Crystal Cavern / Solid Architectural Stone & Walls (unified carved rock slabs, zero fence notches)
-  rockSlab: { x: 606, y: 23, w: 40, h: 42 },
-  rockCobble: { x: 645, y: 23, w: 40, h: 42 },
-  rockWallBlock: { x: 606, y: 63, w: 40, h: 42 },
-
-  // Pure Top-Down Props (clean circular base shadows, zero diamond ground stickers)
-  treeLush: { x: 105, y: 325, w: 54, h: 52 },
-  treeMeadow: { x: 106, y: 376, w: 52, h: 50 },
-  rockBoulder: { x: 215, y: 331, w: 56, h: 48 },
-  tuftGrass: { x: 33, y: 672, w: 40, h: 32 },
+  // Row 5 & Row 6 — Isolated pure top-down cutout props
+  broadleafTree: { x: 6, y: 521, w: 76, h: 74 },
+  slenderTree: { x: 118, y: 521, w: 39, h: 74 },
+  ferns: { x: 563, y: 539, w: 66, h: 56 },
+  mossyBoulder: { x: 381, y: 646, w: 67, h: 50 },
+  rockCluster: { x: 473, y: 649, w: 65, h: 47 },
+  lilyPads: { x: 657, y: 646, w: 65, h: 50 },
 } as const;
 
 const cache = new Map<string, HTMLCanvasElement>();
 
-function loadImage(src: string): { img: HTMLImageElement; promise: Promise<boolean> } {
+interface SheetHandle {
+  img: HTMLImageElement;
+  promise: Promise<boolean>;
+  rasterCanvas: HTMLCanvasElement | null;
+  rasterCtx: CanvasRenderingContext2D | null;
+}
+
+function loadImage(src: string): SheetHandle {
   const img = new Image();
-  const promise = new Promise<boolean>(resolve => {
+  const handle: SheetHandle = {
+    img,
+    promise: Promise.resolve(false),
+    rasterCanvas: null,
+    rasterCtx: null,
+  };
+  handle.promise = new Promise<boolean>(resolve => {
     img.onload = () => {
+      handle.rasterCanvas = null;
+      handle.rasterCtx = null;
       cache.clear();
       resolve(true);
     };
     img.onerror = () => resolve(false);
     img.src = src;
   });
-  return { img, promise };
+  return handle;
 }
 
 const baseSheet = loadImage(SOURCE);
-const topDownSheet = loadImage(TILESET_TOP_DOWN);
-const ready = Promise.all([baseSheet.promise, topDownSheet.promise]).then(([a, b]) => a || b);
+const solarpunkSheet = loadImage(TILESET_SOLARPUNK);
+const ready = Promise.all([baseSheet.promise, solarpunkSheet.promise]).then(([a, b]) => a || b);
 
-let rasterCanvas: HTMLCanvasElement | null = null;
-let rasterCtx: CanvasRenderingContext2D | null = null;
-
-function getTopDownRaster(): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null {
-  if (!topDownSheet.img.naturalWidth) return null;
-  if (!rasterCanvas || !rasterCtx) {
-    rasterCanvas = document.createElement('canvas');
-    rasterCanvas.width = topDownSheet.img.naturalWidth;
-    rasterCanvas.height = topDownSheet.img.naturalHeight;
-    rasterCtx = rasterCanvas.getContext('2d', { willReadFrequently: true });
-    if (rasterCtx) rasterCtx.drawImage(topDownSheet.img, 0, 0);
+function getSheetRaster(
+  handle: SheetHandle,
+): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null {
+  if (!handle.img.naturalWidth) return null;
+  if (!handle.rasterCanvas || !handle.rasterCtx) {
+    const canvas = document.createElement('canvas');
+    canvas.width = handle.img.naturalWidth;
+    canvas.height = handle.img.naturalHeight;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(handle.img, 0, 0);
+    handle.rasterCanvas = canvas;
+    handle.rasterCtx = ctx;
   }
-  return rasterCtx ? { canvas: rasterCanvas, ctx: rasterCtx } : null;
-}
-
-function isNearWhite(r: number, g: number, b: number, threshold = 224): boolean {
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  return r > threshold && g > threshold && b > threshold && (max - min) < 28;
-}
-
-function scanNonWhiteBounds(ctx: CanvasRenderingContext2D, region: Box): Box | null {
-  const sx = Math.max(0, Math.floor(region.x));
-  const sy = Math.max(0, Math.floor(region.y));
-  const sw = Math.min(ctx.canvas.width - sx, Math.ceil(region.w));
-  const sh = Math.min(ctx.canvas.height - sy, Math.ceil(region.h));
-  if (sw <= 0 || sh <= 0) return null;
-
-  const { data } = ctx.getImageData(sx, sy, sw, sh);
-  let minX = sw;
-  let minY = sh;
-  let maxX = -1;
-  let maxY = -1;
-
-  for (let y = 0; y < sh; y++) {
-    for (let x = 0; x < sw; x++) {
-      const idx = (y * sw + x) * 4;
-      if (!isNearWhite(data[idx], data[idx + 1], data[idx + 2])) {
-        if (x < minX) minX = x;
-        if (y < minY) minY = y;
-        if (x > maxX) maxX = x;
-        if (y > maxY) maxY = y;
-      }
-    }
-  }
-
-  if (maxX < minX || maxY < minY) return null;
-  return {
-    x: sx + minX,
-    y: sy + minY,
-    w: maxX - minX + 1,
-    h: maxY - minY + 1,
-  };
+  return { canvas: handle.rasterCanvas, ctx: handle.rasterCtx };
 }
 
 /**
- * Extracts a seamless opaque top-down terrain square, trimming white gutters,
- * outer dark box borders, and bottom 3D block skirts so adjacent tiles blend cleanly.
+ * Extracts a seamless opaque top-down square from the Solarpunk Environment Pack,
+ * trimming 4px inside the soft studio edge so adjacent tiles join with zero pale seams.
  */
-function extractSurfaceTile(
-  region: Box,
-  insetTop = 3,
-  insetSides = 3,
-  insetBottom = 7,
-): HTMLCanvasElement | null {
-  const raster = getTopDownRaster();
+function extractSurfaceTile(region: Box, insetX = 4, insetY = 4): HTMLCanvasElement | null {
+  const raster = getSheetRaster(solarpunkSheet);
   if (!raster) return null;
 
-  const bounds = scanNonWhiteBounds(raster.ctx, region);
-  if (!bounds) return null;
-
-  const cropX = bounds.x + insetSides;
-  const cropY = bounds.y + insetTop;
-  const cropW = Math.max(8, bounds.w - insetSides * 2);
-  const cropH = Math.max(8, bounds.h - insetTop - insetBottom);
+  const cropX = region.x + insetX;
+  const cropY = region.y + insetY;
+  const cropW = Math.max(8, region.w - insetX * 2);
+  const cropH = Math.max(8, region.h - insetY * 2);
 
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = TILE;
@@ -174,15 +138,14 @@ function extractSurfaceTile(
 }
 
 /**
- * Extracts a pure top-down transparent cutout prop (tree, boulder, grass tuft)
- * using edge-connected white flood-fill + anti-alias halo removal, anchored cleanly
- * at the bottom edge with zero isometric diamond base.
+ * Extracts a pure top-down transparent cutout prop from the uniform sage-grey matte
+ * rgb(229, 234, 227) using edge-connected flood-fill + anti-alias halo strip.
  */
 function extractCutoutProp(
   region: Box,
   options?: { targetW?: number; targetH?: number; fillScale?: number; bottomMargin?: number },
 ): HTMLCanvasElement | null {
-  const raster = getTopDownRaster();
+  const raster = getSheetRaster(solarpunkSheet);
   if (!raster) return null;
 
   const targetW = options?.targetW ?? TILE;
@@ -198,6 +161,17 @@ function extractCutoutProp(
 
   const imgData = raster.ctx.getImageData(sx, sy, sw, sh);
   const data = imgData.data;
+
+  // Flat studio matte rgb(229, 234, 227) sampled directly from outer corners
+  const bgR = 229;
+  const bgG = 234;
+  const bgB = 227;
+
+  const isStudioBg = (r: number, g: number, b: number) => {
+    const dist = Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
+    return dist < 38 || (r > 214 && g > 218 && b > 210 && Math.max(r, g, b) - Math.min(r, g, b) < 22);
+  };
+
   const visited = new Uint8Array(sw * sh);
   const queue = new Int32Array(sw * sh);
   let head = 0;
@@ -207,7 +181,7 @@ function extractCutoutProp(
     const pos = y * sw + x;
     if (visited[pos]) return;
     const idx = pos * 4;
-    if (isNearWhite(data[idx], data[idx + 1], data[idx + 2])) {
+    if (isStudioBg(data[idx], data[idx + 1], data[idx + 2])) {
       visited[pos] = 1;
       queue[tail++] = pos;
     }
@@ -234,7 +208,7 @@ function extractCutoutProp(
     if (y < sh - 1) trySeed(x, y + 1);
   }
 
-  // Strip pale JPEG halo pixels adjacent to transparent background
+  // Strip 1px pale neutral JPEG anti-alias halo touching transparent exterior
   for (let y = 1; y < sh - 1; y++) {
     for (let x = 1; x < sw - 1; x++) {
       const pos = y * sw + x;
@@ -243,8 +217,8 @@ function extractCutoutProp(
       const r = data[idx];
       const g = data[idx + 1];
       const b = data[idx + 2];
-      const brightNeutral = r > 184 && g > 184 && b > 184 && (Math.max(r, g, b) - Math.min(r, g, b)) < 36;
-      if (!brightNeutral) continue;
+      const paleHalo = r > 186 && g > 190 && b > 182 && Math.max(r, g, b) - Math.min(r, g, b) < 28;
+      if (!paleHalo) continue;
       const touchesBg =
         data[(pos - 1) * 4 + 3] === 0 ||
         data[(pos + 1) * 4 + 3] === 0 ||
@@ -300,69 +274,98 @@ function extractCutoutProp(
 
 function buildTilesetMaterial(kind: Material, theme: WorldTheme): HTMLCanvasElement | null {
   switch (kind) {
-    // Dedicated Sanctuary Grass (never confused with normal floor in any world)
+    // Dedicated Sanctuary Grass (vibrant meadow & clover — never used as normal floor!)
     case 'grass':
-      return extractSurfaceTile(TOP_DOWN_REGIONS.grassRich, 3, 3, 7);
+      return extractSurfaceTile(SOLARPUNK_REGIONS.grass, 4, 4);
     case 'grassAlternate':
-      return extractSurfaceTile(TOP_DOWN_REGIONS.grassFlower, 3, 3, 7);
+      return extractSurfaceTile(SOLARPUNK_REGIONS.cloverGrass, 4, 4);
 
-    // Dedicated Slow Sand (smooth golden dunes, never confused with SUN_TEMPLE stone floor)
+    // Dedicated Slow Sand (smooth golden sand — unmistakable vs SUN_TEMPLE terracotta floor!)
     case 'sand':
-      return extractSurfaceTile(TOP_DOWN_REGIONS.desertSand, 3, 3, 7);
+      return extractSurfaceTile(SOLARPUNK_REGIONS.sand, 4, 4);
 
-    // Pure Top-Down Props (zero isometric diamond ground bases)
-    case 'tree':
-      return extractCutoutProp(
-        theme === 'GARDENS' ? TOP_DOWN_REGIONS.treeLush : TOP_DOWN_REGIONS.treeMeadow,
-        { targetW: 64, targetH: 72, fillScale: 0.96, bottomMargin: 2 },
+    // Crystalline Top-Down Water (clear turquoise for bright worlds, deep teal for cavern/shadow)
+    case 'water':
+      return extractSurfaceTile(
+        theme === 'CRYSTAL_CAVERN' || theme === 'SHADOW_TOWER'
+          ? SOLARPUNK_REGIONS.deepWater
+          : SOLARPUNK_REGIONS.clearWater,
+        4,
+        4,
       );
-    case 'rock':
-      return extractCutoutProp(TOP_DOWN_REGIONS.rockBoulder, {
+
+    // Pure Wooden Bridge Deck + Rails (isolated cleanly without water backdrop)
+    case 'wood':
+      return extractSurfaceTile(SOLARPUNK_REGIONS.bridgeDeck, 0, 2);
+
+    // Pure Top-Down Props (100% same artist & line weight as the ground tiles!)
+    case 'tree':
+      if (theme === 'GARDENS') {
+        return extractCutoutProp(SOLARPUNK_REGIONS.broadleafTree, {
+          targetW: 64,
+          targetH: 72,
+          fillScale: 0.96,
+          bottomMargin: 2,
+        });
+      }
+      return extractCutoutProp(SOLARPUNK_REGIONS.slenderTree, {
         targetW: 64,
-        targetH: 64,
-        fillScale: 0.92,
-        bottomMargin: 3,
+        targetH: 82,
+        fillScale: 0.96,
+        bottomMargin: 2,
       });
+
+    case 'rock':
+      return extractCutoutProp(
+        theme === 'GARDENS' ? SOLARPUNK_REGIONS.mossyBoulder : SOLARPUNK_REGIONS.rockCluster,
+        {
+          targetW: 64,
+          targetH: 64,
+          fillScale: 0.94,
+          bottomMargin: 3,
+        },
+      );
+
     case 'tuft':
-      return extractCutoutProp(TOP_DOWN_REGIONS.tuftGrass, {
+      return extractCutoutProp(SOLARPUNK_REGIONS.ferns, {
         targetW: 64,
         targetH: 64,
         fillScale: 0.88,
         bottomMargin: 4,
       });
 
-    // Solid Connected Masonry Walls (solid stone block texture — never a notched fence)
+    case 'lilyPad':
+      return extractCutoutProp(SOLARPUNK_REGIONS.lilyPads, {
+        targetW: 64,
+        targetH: 64,
+        fillScale: 0.86,
+        bottomMargin: 6,
+      });
+
+    // Solid Connected Masonry Walls (unified carved flagstones tinted per world!)
     case 'wall':
-      if (theme === 'SUN_TEMPLE') return extractSurfaceTile(TOP_DOWN_REGIONS.templeFloor, 3, 3, 7);
-      if (theme === 'SHADOW_TOWER') return extractSurfaceTile(TOP_DOWN_REGIONS.shadowFloorAlt, 3, 3, 7);
-      return extractSurfaceTile(TOP_DOWN_REGIONS.rockWallBlock, 3, 3, 7);
+      return extractSurfaceTile(SOLARPUNK_REGIONS.stonePaving, 4, 4);
 
-    // Architectural stone slabs (wall caps & stone floors)
+    // Architectural stone slabs
     case 'stone':
-      if (theme === 'CASTLE') return null; // Keep warm castle flagstone from terreno-mundos.png so it matches CASTLE earth!
-      if (theme === 'SUN_TEMPLE') return extractSurfaceTile(TOP_DOWN_REGIONS.templeFloor, 3, 3, 7);
-      if (theme === 'SHADOW_TOWER') return extractSurfaceTile(TOP_DOWN_REGIONS.shadowFloorAlt, 3, 3, 7);
-      if (theme === 'CRYSTAL_CAVERN') return extractSurfaceTile(TOP_DOWN_REGIONS.rockSlab, 3, 3, 7);
-      return extractSurfaceTile(TOP_DOWN_REGIONS.rockSlab, 3, 3, 7);
+      if (theme === 'CRYSTAL_CAVERN') return extractSurfaceTile(SOLARPUNK_REGIONS.gravel, 4, 4);
+      return extractSurfaceTile(SOLARPUNK_REGIONS.stonePaving, 4, 4);
 
-    // Primary walkable chamber floor (each world uses ONE cohesive material family!)
+    // Primary walkable chamber floor (ONE cohesive, unmistakable material per world!)
     case 'earth':
-      if (theme === 'CASTLE') return null; // Warm castle courtyard sandstone from terreno-mundos.png
-      if (theme === 'GARDENS') return extractSurfaceTile(TOP_DOWN_REGIONS.gardenPath, 3, 3, 7);
-      if (theme === 'SUN_TEMPLE') return extractSurfaceTile(TOP_DOWN_REGIONS.templeFloor, 3, 3, 7);
-      if (theme === 'SHADOW_TOWER') return extractSurfaceTile(TOP_DOWN_REGIONS.shadowFloor, 3, 3, 7);
-      return extractSurfaceTile(TOP_DOWN_REGIONS.rockSlab, 3, 3, 7);
+      if (theme === 'CASTLE') return extractSurfaceTile(SOLARPUNK_REGIONS.stonePaving, 4, 4);
+      if (theme === 'GARDENS') return extractSurfaceTile(SOLARPUNK_REGIONS.dirt, 4, 4);
+      if (theme === 'SUN_TEMPLE') return extractSurfaceTile(SOLARPUNK_REGIONS.terracottaPaving, 4, 4);
+      if (theme === 'SHADOW_TOWER') return extractSurfaceTile(SOLARPUNK_REGIONS.stonePaving, 4, 4);
+      return extractSurfaceTile(SOLARPUNK_REGIONS.gravel, 4, 4);
 
     // Subtle secondary floor variation from the EXACT SAME material family (zero jarring contrast!)
     case 'earthAlternate':
-      if (theme === 'CASTLE') return null; // Matching warm courtyard variation from terreno-mundos.png
-      if (theme === 'GARDENS') return extractSurfaceTile(TOP_DOWN_REGIONS.gardenPathAlt, 3, 3, 7);
-      if (theme === 'SUN_TEMPLE') return extractSurfaceTile(TOP_DOWN_REGIONS.templeFloorAlt, 3, 3, 7);
-      if (theme === 'SHADOW_TOWER') return extractSurfaceTile(TOP_DOWN_REGIONS.shadowFloorAlt, 3, 3, 7);
-      return extractSurfaceTile(TOP_DOWN_REGIONS.rockCobble, 3, 3, 7);
-
-    case 'wood':
-      return null; // Keep crisp wooden bridge planks from terreno-mundos.png
+      if (theme === 'CASTLE') return extractSurfaceTile(SOLARPUNK_REGIONS.stonePaving, 4, 4);
+      if (theme === 'GARDENS') return extractSurfaceTile(SOLARPUNK_REGIONS.dirt, 4, 4);
+      if (theme === 'SUN_TEMPLE') return extractSurfaceTile(SOLARPUNK_REGIONS.terracottaPaving, 4, 4);
+      if (theme === 'SHADOW_TOWER') return extractSurfaceTile(SOLARPUNK_REGIONS.stonePaving, 4, 4);
+      return extractSurfaceTile(SOLARPUNK_REGIONS.gravel, 4, 4);
   }
 }
 
@@ -375,7 +378,6 @@ export function terrainTile(kind: Material, theme: WorldTheme): HTMLCanvasElemen
   if (cache.has(key)) return cache.get(key);
 
   let canvas = buildTilesetMaterial(kind, theme);
-  const fromNewTileset = Boolean(canvas);
 
   if (!canvas) {
     if (!baseSheet.img.naturalWidth) return undefined;
@@ -389,31 +391,56 @@ export function terrainTile(kind: Material, theme: WorldTheme): HTMLCanvasElemen
   const ctx = canvas.getContext('2d');
   if (!ctx) return undefined;
 
-  // Cohesive theme color grading so walls, rocks, and floors harmonize per chamber
-  const needsTint =
+  // Cohesive world color grading so every chamber has a distinct mood while keeping crisp art
+  const needsWorldTint =
     kind === 'wall' ||
-    kind === 'rock' ||
-    (kind === 'stone' && theme !== 'CASTLE' && theme !== 'SUN_TEMPLE' && theme !== 'SHADOW_TOWER') ||
-    ((kind === 'earth' || kind === 'earthAlternate') && theme === 'CRYSTAL_CAVERN');
+    (kind === 'water' && (theme === 'SHADOW_TOWER' || theme === 'CRYSTAL_CAVERN')) ||
+    (kind === 'rock' && theme !== 'GARDENS' && theme !== 'CASTLE') ||
+    ((kind === 'earth' || kind === 'earthAlternate' || kind === 'stone') &&
+      (theme === 'CASTLE' || theme === 'CRYSTAL_CAVERN' || theme === 'SHADOW_TOWER'));
 
-  if (needsTint) {
+  if (needsWorldTint) {
     ctx.globalCompositeOperation = 'source-atop';
     const tintColor =
       kind === 'wall'
         ? TERRAIN_COLORS[theme].wall
-        : kind === 'rock'
-          ? TERRAIN_COLORS[theme].stone
-          : TERRAIN_COLORS[theme].floor;
+        : kind === 'water'
+          ? TERRAIN_COLORS[theme].water
+          : kind === 'rock'
+            ? TERRAIN_COLORS[theme].stone
+            : TERRAIN_COLORS[theme].floor;
     const alpha =
       kind === 'wall'
-        ? theme === 'CASTLE' ? 0.34 : 0.42
-        : theme === 'CRYSTAL_CAVERN' || theme === 'SHADOW_TOWER'
-          ? 0.36
-          : 0.22;
-    ctx.globalAlpha = fromNewTileset ? alpha : alpha * 1.15;
+        ? theme === 'SHADOW_TOWER'
+          ? 0.68
+          : theme === 'SUN_TEMPLE'
+            ? 0.56
+            : theme === 'CRYSTAL_CAVERN'
+              ? 0.58
+              : 0.50
+        : kind === 'water'
+          ? theme === 'SHADOW_TOWER'
+            ? 0.52
+            : 0.24
+          : kind === 'rock'
+            ? 0.36
+            : theme === 'SHADOW_TOWER'
+              ? 0.64
+              : theme === 'CRYSTAL_CAVERN'
+                ? 0.48
+                : 0.28; // warm golden courtyard cast on CASTLE stone paving
+    ctx.globalAlpha = alpha;
     ctx.fillStyle = tintColor;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  // Subtle organic shade variation for earthAlternate so floors stay natural with zero checkering
+  if (kind === 'earthAlternate') {
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = 'rgba(20, 14, 10, 0.07)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.globalCompositeOperation = 'source-over';
   }
 

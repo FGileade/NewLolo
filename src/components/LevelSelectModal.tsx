@@ -47,11 +47,11 @@ function ChamberThumbnail({ room }: { room: RoomDefinition }) {
 }
 
 const WORLDS_INFO = [
-  { id: 1, name: 'Castelo Esmeralda' },
-  { id: 2, name: 'Jardins Encantados' },
-  { id: 3, name: 'Cavernas de Cristal' },
-  { id: 4, name: 'Templo Solar' },
-  { id: 5, name: 'Torre do Rei Egger' }
+  { id: 1, name: 'Pátio da Vigília' },
+  { id: 2, name: 'Jardim das Águas Vivas' },
+  { id: 3, name: 'Cavernas do Discernimento' },
+  { id: 4, name: 'Templo da Luz' },
+  { id: 5, name: 'Torre da Firmeza' }
 ];
 
 export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
@@ -129,7 +129,7 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
 
       {selectedWorld === 1 && (
         <div className="relative mx-auto w-full max-w-[360px] bg-[#171624] rounded-lg"
-          style={{ aspectRatio: '6 / 5' }} role="group" aria-label="Planta do Castelo Esmeralda">
+          style={{ aspectRatio: '6 / 5' }} role="group" aria-label="Planta do Pátio da Vigília">
           <svg viewBox="0 0 192 160" className="absolute inset-0 size-full pointer-events-none" aria-hidden="true">
             {CASTLE_CORRIDORS.map(points => (
               <polyline key={points} points={points} fill="none" stroke="#82704d" strokeWidth="3" strokeLinejoin="round" />

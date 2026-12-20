@@ -27,8 +27,8 @@ const GFX_STORAGE_KEY = 'NEW_LOLO_GRAPHICS_MODE_V1';
 const RESTART_CONFIRM_TEXT = 'Toque de novo para reiniciar';
 
 const HERO_OPTIONS: { id: HeroSkin; label: string; spriteKey: 'HERO_BLUE' | 'HERO_NINJA' }[] = [
-  { id: 'BLUE_HERO', label: 'Guardião Azul', spriteKey: 'HERO_BLUE' },
-  { id: 'GREEN_NINJA', label: 'Lolo verde', spriteKey: 'HERO_NINJA' }
+  { id: 'BLUE_HERO', label: 'A Guardiã', spriteKey: 'HERO_BLUE' },
+  { id: 'GREEN_NINJA', label: 'O Guardião', spriteKey: 'HERO_NINJA' }
 ];
 
 const POWER_LABEL: Record<SpecialPowerType, string> = {
@@ -94,18 +94,19 @@ export default function App() {
     setScreen,
     liveRef,
     currentLevel,
+    currentLevelIndex,
     unlockedLevel,
     crtEnabled,
     setCrtEnabled,
     player,
     hearts,
+    chest,
     movePlayer,
     pushObject,
     pullObject,
     shootMagic,
     useSpecialPower,
     resetRoom,
-    undo,
     startGame,
     continueGame
   } = useGameEngine({
@@ -158,11 +159,52 @@ export default function App() {
     setRestartArmed(false);
   }, [activePanel?.tab, activePanel?.jornada]);
 
-  const remainingHearts = hearts.filter(heart => !heart.collected).length;
+  const collectedFloorParts = hearts.filter(heart => heart.collected).length;
+  const totalHeartParts = hearts.length + 1; // 3 enigmas + 4ª parte no baú = 4 partes
+  const collectedHeartParts = collectedFloorParts + (chest.isCollected ? 1 : 0);
+  const remainingHearts = hearts.length - collectedFloorParts;
   const safeUnlockedIndex = Math.max(0, Math.min(unlockedLevel, LEVELS.length - 1));
   const continueRoom = LEVELS[safeUnlockedIndex] || LEVELS[0];
   const hasProgress = unlockedLevel > 0;
   const inMatch = screen === 'PLAYING' || screen === 'PAUSED';
+
+  // Floating feedback banner when 3rd part opens the chest or 4th part completes the heart
+  const [heartBanner, setHeartBanner] = useState<{ text: string; sub: string; id: number } | null>(null);
+  const prevChestOpenRef = useRef(chest.isOpen);
+  const prevChestCollectedRef = useRef(chest.isCollected);
+  const prevLevelIdRef = useRef(currentLevel.id);
+
+  useEffect(() => {
+    if (currentLevel.id !== prevLevelIdRef.current) {
+      prevLevelIdRef.current = currentLevel.id;
+      prevChestOpenRef.current = chest.isOpen;
+      prevChestCollectedRef.current = chest.isCollected;
+      setHeartBanner(null);
+      return;
+    }
+
+    let timer: number | undefined;
+    if (chest.isCollected && !prevChestCollectedRef.current) {
+      setHeartBanner({
+        text: 'CORAÇÃO COMPLETO! (4/4)',
+        sub: 'Inimigos sumiram · Escada aberta!',
+        id: Date.now()
+      });
+      timer = window.setTimeout(() => setHeartBanner(null), 2600);
+    } else if (chest.isOpen && !prevChestOpenRef.current) {
+      setHeartBanner({
+        text: 'BAÚ ABERTO! (3/4)',
+        sub: 'Colete a 4ª parte dentro do baú!',
+        id: Date.now()
+      });
+      timer = window.setTimeout(() => setHeartBanner(null), 2400);
+    }
+    prevChestOpenRef.current = chest.isOpen;
+    prevChestCollectedRef.current = chest.isCollected;
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [currentLevel.id, chest.isOpen, chest.isCollected]);
 
   const closeAllPanels = useCallback((resumeIfPaused = true) => {
     setActivePanel(null);
@@ -267,8 +309,8 @@ export default function App() {
 
   const statusBar = inMatch ? (
     <>
-      <span>M{currentLevel.world}-{currentLevel.roomNumber}</span>
-      <span>{remainingHearts} corações</span>
+      <span>Andar {currentLevelIndex + 1}/{LEVELS.length}</span>
+      <span>{chest.isCollected ? '♥ 4/4 Escada!' : chest.isOpen ? '♥ 3/4 Baú!' : `♥ ${collectedHeartParts}/${totalHeartParts}`}</span>
       <span>{player.shots} magia</span>
       <span>{player.lives} vidas</span>
       <span>{player.score} pts</span>
@@ -280,12 +322,12 @@ export default function App() {
     </>
   ) : screen === 'ALL_CLEAR' ? (
     <>
-      <span>50/50 SALAS</span>
+      <span>TOPO · {LEVELS.length}/{LEVELS.length}</span>
       <span>{player.score} pts</span>
     </>
   ) : null;
 
-  const heroLabel = HERO_OPTIONS.find(option => option.id === heroSkin)?.label ?? 'Guardião';
+  const heroLabel = HERO_OPTIONS.find(option => option.id === heroSkin)?.label ?? 'O Guardião';
   const emeraldCount = currentLevel.emeralds.length;
   const powerLabel = player.powerType ? POWER_LABEL[player.powerType] : null;
   const powerState = !player.powerType
@@ -332,10 +374,9 @@ export default function App() {
           <strong>Guardiões do Castelo</strong>
           <span>M{currentLevel.world}-{currentLevel.roomNumber} · {currentLevel.name}</span>
         </div>
-        <span className="pause-game-hp" aria-label={`${remainingHearts} corações restantes`}>{remainingHearts} ♥</span>
+        <span className="pause-game-hp" aria-label={`${collectedHeartParts} de ${totalHeartParts} partes do coração`}>{collectedHeartParts}/{totalHeartParts} ♥</span>
       </div>
       {item('Continuar partida', () => closeAllPanels(true), undefined, 'primary')}
-      {item('Desfazer', () => { closeAllPanels(true); undo(); }, 'Volta o último passo')}
       {item(restartArmed ? RESTART_CONFIRM_TEXT : 'Reiniciar sala', () => {
         if (restartArmed) handleRestartRoom();
         else setRestartArmed(true);
@@ -367,15 +408,18 @@ export default function App() {
         <>
           <h3 className="pause-section pause-section--plain">Mochila</h3>
           <div className="bag-list">
+            <div className="bag-slot"><strong>{collectedHeartParts}/{totalHeartParts}</strong>Partes do coração</div>
+            <div className="bag-slot"><strong>{chest.isCollected ? 'Aberta' : chest.isOpen ? 'No baú!' : `${remainingHearts} faltam`}</strong>Escada / Baú</div>
             <div className="bag-slot"><strong>{player.shots}</strong>Tiros mágicos</div>
-            <div className="bag-slot"><strong>{remainingHearts}</strong>Corações a pegar</div>
-            <div className="bag-slot"><strong>{emeraldCount}</strong>Esmeraldas na sala</div>
           </div>
           <h3 className="pause-section">Poder da sala</h3>
           <dl className="pause-dl">
             <dt>{powerLabel ?? 'Nenhum'}</dt>
             <dd>{powerState}</dd>
           </dl>
+          <p className="pause-note" style={{ fontStyle: 'italic' }}>
+            “De tudo o que se deve guardar, guarde bem o seu coração, porque dele procedem as fontes da vida.” — Provérbios 4:23 (NAA)
+          </p>
         </>
       );
     }
@@ -436,6 +480,13 @@ export default function App() {
               />
             )}
 
+            {heartBanner && !player.isDead && !player.isVictory && (
+              <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1.5 rounded-lg bg-[#141b1b]/90 border-2 border-[#ffe18d] shadow-lg font-pixel text-center pointer-events-none whitespace-nowrap">
+                <div className="text-[10px] font-bold text-[#ffe18d]">{heartBanner.text}</div>
+                <div className="text-[8px] text-[#fce2ca] mt-0.5">{heartBanner.sub}</div>
+              </div>
+            )}
+
             {player.isDead && (
               <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/60 font-pixel pointer-events-none">
                 <span className="text-[#e0394c] text-base font-bold">DERROTADO!</span>
@@ -446,8 +497,9 @@ export default function App() {
             )}
 
             {player.isVictory && (
-              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#141b1b]/75 font-pixel pointer-events-none">
-                <span className="text-[#ffe18d] text-base font-bold">SALA CONCLUÍDA!</span>
+              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#141b1b]/75 font-pixel pointer-events-none text-center px-3">
+                <span className="text-[#ffe18d] text-base font-bold">CORAÇÃO COMPLETO!</span>
+                <span className="text-[10px] text-[#fce2ca] mt-0.5">Subindo para o próximo andar…</span>
                 <span className="text-xs text-[#adbc3a] mt-1 font-bold">+500 PONTOS</span>
               </div>
             )}
@@ -486,6 +538,9 @@ export default function App() {
               {titleMenuOpen && (
                 <div className="hints">
                   <span className="hint-info"><kbd>A</kbd> Selecionar</span>
+                  <span className="hint-info" style={{ fontStyle: 'italic' }}>
+                    “Guarde bem o seu coração, porque dele procedem as fontes da vida.” — Pv 4:23 (NAA)
+                  </span>
                   {entry === 'escolher' && <span className="hint-info">Login salva na nuvem · convidado, só neste aparelho</span>}
                   {entry === 'conta' && <span className="hint-info">Conta: {accountName ?? 'Gileade Games'}</span>}
                   <button className="hint" type="button" data-console-shortcut onClick={handleBackPanel}><kbd>B</kbd> Voltar</button>

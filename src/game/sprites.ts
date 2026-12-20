@@ -521,7 +521,8 @@ export class GBASpriteRenderer {
     time: number,
     theme: WorldTheme,
     isLava: boolean = false,
-    neighbors?: NeighborMask
+    neighbors?: NeighborMask,
+    allowDecor: boolean = true
   ) {
     const pal = this.PALETTES[theme] || this.PALETTES.CASTLE;
     const u = size / 16;
@@ -555,22 +556,31 @@ export class GBASpriteRenderer {
       return;
     }
 
-    // Continuous top-down water with shoreline embankments ONLY on edges touching land
+    // Continuous top-down water with pixel-art river texture & shoreline embankments ONLY on edges touching land
     ctx.fillStyle = pal.WATER;
     ctx.fillRect(x, y, size, size);
 
+    const waterTex = terrainTile('water', theme);
+    if (waterTex) {
+      ctx.drawImage(waterTex, x, y, size, size);
+    }
+
     // Deeper shaded water recess along northern & western banks (top-down canal depth)
     ctx.fillStyle = pal.WATER_DEEP;
+    ctx.globalAlpha = 0.72;
     if (!n) ctx.fillRect(x, y, size, u * 2.6);
     if (!s) ctx.fillRect(x, y + size - u * 1.6, size, u * 1.6);
     if (!w) ctx.fillRect(x, y, u * 1.8, size);
     if (!e) ctx.fillRect(x + size - u * 1.6, y, u * 1.6, size);
+    ctx.globalAlpha = 1;
 
     // Gentle animated wave glints flowing across connected water tiles
     const waveShift = Math.floor((time * 3.4 + (x + y) * 0.04) % 16);
     ctx.fillStyle = pal.WATER_LIGHT;
-    ctx.fillRect(x + ((waveShift * u) % (size - u * 4.5)), y + u * 5.2, u * 4.5, u * 1.2);
-    ctx.fillRect(x + (((waveShift + 8) * u) % (size - u * 4.0)), y + u * 10.6, u * 3.8, u * 1.2);
+    ctx.globalAlpha = 0.78;
+    ctx.fillRect(x + ((waveShift * u) % (size - u * 4.5)), y + u * 5.2, u * 4.5, u * 1.1);
+    ctx.fillRect(x + (((waveShift + 8) * u) % (size - u * 4.0)), y + u * 10.6, u * 3.8, u * 1.1);
+    ctx.globalAlpha = 1;
 
     // Crisp foam line & stone embankment edge ONLY where water meets non-water land
     ctx.fillStyle = pal.WATER_FOAM;
@@ -582,6 +592,22 @@ export class GBASpriteRenderer {
     if (!s) ctx.fillRect(x, y + size - u * 0.9, size, u * 0.9);
     if (!w) ctx.fillRect(x, y, u * 0.9, size);
     if (!e) ctx.fillRect(x + size - u * 0.9, y, u * 0.9, size);
+
+    // Subtle floating water lilies on calm interior GARDENS water tiles
+    if (allowDecor && theme === 'GARDENS' && n && s && ((Math.round(x / size) * 13 + Math.round(y / size) * 29) % 5 === 0)) {
+      const lily = terrainTile('lilyPad', theme);
+      if (lily) {
+        const padSize = Math.round(size * 0.72);
+        const padBob = Math.round(Math.sin(time * 2.1 + x * 0.07) * 0.8);
+        ctx.drawImage(
+          lily,
+          Math.round(x + (size - padSize) / 2),
+          Math.round(y + (size - padSize) / 2) + padBob,
+          padSize,
+          padSize,
+        );
+      }
+    }
   }
 
   static drawBridge(
@@ -595,7 +621,7 @@ export class GBASpriteRenderer {
     neighbors?: NeighborMask
   ) {
     const u = size / 16;
-    this.drawWater(ctx, x, y, size, time, theme, false, neighbors);
+    this.drawWater(ctx, x, y, size, time, theme, false, neighbors, false);
 
     const wood = terrainTile('wood', theme);
     if (wood) {
@@ -604,16 +630,9 @@ export class GBASpriteRenderer {
       if (!isVertical) ctx.rotate(Math.PI / 2);
       // Soft shadow cast onto water below the bridge deck
       ctx.fillStyle = 'rgba(15, 22, 34, 0.34)';
-      ctx.fillRect(-size * 0.44, -size / 2, size * 0.92, size);
-      // Plank deck
+      ctx.fillRect(-size * 0.42, -size / 2, size * 0.88, size);
+      // Solarpunk wooden plank deck with built-in carved side rails
       ctx.drawImage(wood, -size * 0.38, -size / 2, size * 0.76, size);
-      // Crisp wooden side rails
-      ctx.fillStyle = '#4a2c1a';
-      ctx.fillRect(-size * 0.42, -size / 2, size * 0.07, size);
-      ctx.fillRect(size * 0.35, -size / 2, size * 0.07, size);
-      ctx.fillStyle = '#c48a54';
-      ctx.fillRect(-size * 0.40, -size / 2, size * 0.03, size);
-      ctx.fillRect(size * 0.37, -size / 2, size * 0.03, size);
       ctx.restore();
       return;
     }
@@ -697,26 +716,53 @@ export class GBASpriteRenderer {
     ctx.fillStyle = pal.WALL_DEEP;
     ctx.fillRect(x, y, size, size);
 
-    const gate = isOpen ? 'CASTLE_GATE_OPEN' : 'CASTLE_GATE_CLOSED';
-    if (theme === 'CASTLE' && this.drawSpriteCentered(ctx, gate, x, y, size, { scale: 1 })) return;
-
     if (!isOpen) {
+      const gate = 'CASTLE_GATE_CLOSED';
+      if (theme === 'CASTLE' && this.drawSpriteCentered(ctx, gate, x, y, size, { scale: 1 })) return;
       // Locked Golden Keyhole Block sprite!
       if (this.drawSpriteCentered(ctx, 'LOCK_BLOCK', x, y, size, { scale: 0.96 })) {
         return;
       }
       ctx.fillStyle = '#f1c471';
       ctx.fillRect(x + u * 2, y + u * 2, u * 12, u * 12);
-    } else {
-      // Open passage doorway with warm radiant glow
-      this.drawSpriteCentered(ctx, 'DOOR_CAVE', x, y, size, { scale: 0.98 });
-
-      const grad = ctx.createLinearGradient(x, y + size, x, y);
-      grad.addColorStop(0, 'rgba(255, 225, 141, 0.05)');
-      grad.addColorStop(1, 'rgba(255, 225, 141, 0.55)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(x + u * 2, y + u * 2, u * 12, u * 13);
+      return;
     }
+
+    // Open Ascending Golden Staircase leading to the next Castle floor!
+    // Carved stone archway frame
+    ctx.fillStyle = '#2d2430';
+    ctx.fillRect(x + u * 1.4, y + u * 0.8, u * 13.2, u * 15.2);
+    ctx.fillStyle = '#f1c471';
+    ctx.fillRect(x + u * 1.0, y + u * 0.6, u * 14.0, u * 1.4);
+    ctx.fillRect(x + u * 1.0, y + u * 0.6, u * 1.4, u * 15.4);
+    ctx.fillRect(x + u * 13.6, y + u * 0.6, u * 1.4, u * 15.4);
+
+    // Radiant light pouring down from the upper floor
+    const glow = ctx.createLinearGradient(x, y + u * 2, x, y + size);
+    glow.addColorStop(0, '#fff7c8');
+    glow.addColorStop(0.55, '#f6c866');
+    glow.addColorStop(1, '#5a3b2c');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x + u * 2.4, y + u * 2.0, u * 11.2, u * 14.0);
+
+    // Ascending staircase steps (5 crisp steps rising up toward the light!)
+    const stepColors = ['#8c6e54', '#a68666', '#bfa078', '#d9bc8e', '#f4dc9e'];
+    for (let i = 0; i < 5; i++) {
+      const sy = y + size - (i + 1) * (u * 2.65);
+      const inset = i * (u * 0.45);
+      ctx.fillStyle = stepColors[i];
+      ctx.fillRect(x + u * 2.4 + inset, sy, u * 11.2 - inset * 2, u * 2.0);
+      // Sunlit step lip
+      ctx.fillStyle = '#fff3c4';
+      ctx.fillRect(x + u * 2.4 + inset, sy, u * 11.2 - inset * 2, u * 0.55);
+      // Step riser shadow
+      ctx.fillStyle = '#33221a';
+      ctx.fillRect(x + u * 2.4 + inset, sy + u * 2.0, u * 11.2 - inset * 2, u * 0.65);
+    }
+
+    // Subtle upward golden arrow shimmer inside doorway arch
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x + u * 7.5, y + u * 2.4, u * 1.0, u * 1.0);
   }
 
   static drawCastleDecor(ctx: CanvasRenderingContext2D, tile: number, time: number) {
@@ -829,39 +875,116 @@ export class GBASpriteRenderer {
     const x = heart.x * size;
     const y = heart.y * size;
     const u = size / 16;
-
-    this.drawShadow(ctx, x + size / 2, y + u * 12.8, u * 3.4, u * 1.3);
-
+    const cx = x + size / 2;
     const floatY = Math.sin(time * 5 + heart.x + heart.y) * (u * 0.9);
+    const cy = y + size / 2 + floatY;
+    const partMatch = /_(\d+)$/.exec(heart.id);
+    const partIndex = partMatch ? Number(partMatch[1]) % 3 : 0; // 0, 1, 2 (4th is inside the chest!)
 
-    this.drawWarmLight(ctx, x + size / 2, y + size / 2 + floatY, size * 0.52, 0.22);
+    this.drawShadow(ctx, cx, y + u * 12.8, u * 3.6, u * 1.3);
+    this.drawWarmLight(ctx, cx, cy, size * 0.56, 0.25);
 
-    // Cyan glow if the heart grants magic shots
+    // Cyan aura when this heart part grants magic shots
     if (heart.shotsGranted > 0) {
       ctx.save();
       ctx.fillStyle = 'rgba(113, 221, 238, 0.34)';
       ctx.beginPath();
-      ctx.arc(x + size / 2, y + size / 2 + floatY, u * 4.5, 0, Math.PI * 2);
+      ctx.arc(cx, cy, u * 4.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    if (this.drawSpriteCentered(ctx, 'HEART_FULL', x, y, size, { scale: 0.58, offsetY: floatY + u * 0.4 })) {
-      // Small magic indicator badge when heart grants shots
-      if (heart.shotsGranted > 0) {
-        this.drawSpriteCentered(ctx, 'SHURIKEN', x + u * 3.8, y + u * 3.6, size, {
-          scale: 0.28,
-          rotation: time * 4
-        });
-      }
-      return;
-    }
-
-    // Fallback
-    ctx.fillStyle = '#e0394c';
+    // Golden 4-part compass medallion ring showing which quarter of the Heart this piece is
+    const startAngle = -Math.PI / 2 + partIndex * (Math.PI / 2);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 225, 141, 0.32)';
+    ctx.lineWidth = Math.max(1.2, u * 0.55);
     ctx.beginPath();
-    ctx.arc(x + size / 2, y + size / 2 + floatY, u * 3.2, 0, Math.PI * 2);
+    ctx.arc(cx, cy + u * 0.4, u * 4.8, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffe18d';
+    ctx.lineWidth = Math.max(1.8, u * 0.85);
+    ctx.beginPath();
+    ctx.arc(cx, cy + u * 0.4, u * 4.8, startAngle, startAngle + Math.PI / 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Heart Fragment Shard (distinct glowing ruby-gold quarter piece!)
+    ctx.save();
+    ctx.translate(cx, cy + u * 0.35);
+    const shardScale = size * 0.032;
+    ctx.scale(shardScale, shardScale);
+
+    // Crisp dark ink outline
+    ctx.fillStyle = '#141b1b';
+    ctx.beginPath();
+    ctx.moveTo(0, 7);
+    ctx.lineTo(-7.5, -1);
+    ctx.lineTo(-4.5, -6.8);
+    ctx.lineTo(0, -3.5);
+    ctx.lineTo(4.5, -6.8);
+    ctx.lineTo(7.5, -1);
+    ctx.closePath();
     ctx.fill();
+
+    // Faint golden hollow frame (uncollected rest of heart)
+    ctx.fillStyle = 'rgba(62, 24, 38, 0.72)';
+    ctx.beginPath();
+    ctx.moveTo(0, 5.4);
+    ctx.lineTo(-6.0, -0.8);
+    ctx.lineTo(-3.8, -5.2);
+    ctx.lineTo(0, -2.2);
+    ctx.lineTo(3.8, -5.2);
+    ctx.lineTo(6.0, -0.8);
+    ctx.closePath();
+    ctx.fill();
+
+    // Lit active Heart Quarter (1st = top-left, 2nd = top-right, 3rd = bottom-right)
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, 5.4);
+    ctx.lineTo(-6.0, -0.8);
+    ctx.lineTo(-3.8, -5.2);
+    ctx.lineTo(0, -2.2);
+    ctx.lineTo(3.8, -5.2);
+    ctx.lineTo(6.0, -0.8);
+    ctx.closePath();
+    ctx.clip();
+
+    const quadX = partIndex === 0 ? -8 : 0;
+    const quadY = partIndex === 2 ? 0 : -8;
+    const shardGrad = ctx.createLinearGradient(quadX, quadY, quadX + 8, quadY + 8);
+    shardGrad.addColorStop(0, '#ff809a');
+    shardGrad.addColorStop(0.55, '#e82c4f');
+    shardGrad.addColorStop(1, '#ffd466');
+    ctx.fillStyle = shardGrad;
+    ctx.fillRect(quadX, quadY, 8, 8);
+
+    // Specular highlight glint on active shard
+    ctx.fillStyle = '#fff5d6';
+    ctx.fillRect(quadX + 2.0, quadY + 2.0, 2.2, 2.2);
+    ctx.restore();
+
+    // Crisp gold cross seams dividing the 4 heart parts
+    ctx.strokeStyle = '#ffd975';
+    ctx.lineWidth = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(0, -2.8);
+    ctx.lineTo(0, 5.6);
+    ctx.moveTo(-6.2, 0);
+    ctx.lineTo(6.2, 0);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Small magic indicator badge when heart part grants shots
+    if (heart.shotsGranted > 0) {
+      this.drawSpriteCentered(ctx, 'SHURIKEN', x + u * 3.9, y + u * 3.5, size, {
+        scale: 0.28,
+        rotation: time * 4
+      });
+    }
   }
 
   static drawEmeraldFramer(ctx: CanvasRenderingContext2D, block: EmeraldFramer, size: number, theme: WorldTheme) {
@@ -902,19 +1025,24 @@ export class GBASpriteRenderer {
     if (!chest.isOpen) {
       if (this.drawSpriteCentered(ctx, closedSprite, x, y, size, { scale: 0.78, offsetY: u * 0.7 })) return;
     } else if (!chest.isCollected) {
-      // Radiant golden aura behind open chest
+      // Radiant golden aura behind open chest containing the 4th & final Heart Part!
       ctx.save();
-      ctx.fillStyle = 'rgba(255, 225, 141, 0.32)';
+      ctx.fillStyle = 'rgba(255, 225, 141, 0.36)';
       ctx.beginPath();
-      ctx.arc(x + size / 2, y + size / 2, u * 6.0 + Math.sin(time * 6) * u * 0.8, 0, Math.PI * 2);
+      ctx.arc(x + size / 2, y + size / 2, u * 6.4 + Math.sin(time * 6) * u * 0.9, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
       this.drawSpriteCentered(ctx, openSprite, x, y, size, { scale: 0.78, offsetY: u * 0.7 });
 
-      // Floating Magical Blue Jewel hovering over open chest!
-      const floatY = -u * 3.6 + Math.sin(time * 5.5) * (u * 1.2);
-      this.drawSpriteCentered(ctx, 'JEWEL_BLUE', x, y, size, { scale: 0.48, offsetY: floatY });
+      // Floating glowing Whole / 4th Heart Part rising from the open chest!
+      const floatY = -u * 3.9 + Math.sin(time * 5.5) * (u * 1.2);
+      if (!this.drawSpriteCentered(ctx, 'HEART_FULL', x, y, size, { scale: 0.56, offsetY: floatY })) {
+        ctx.fillStyle = '#ff385f';
+        ctx.beginPath();
+        ctx.arc(x + size / 2, y + size / 2 + floatY, u * 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
       return;
     } else {
       if (this.drawSpriteCentered(ctx, openSprite, x, y, size, { scale: 0.78, offsetY: u * 0.7, alpha: 0.72 })) return;

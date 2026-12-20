@@ -28,18 +28,21 @@ export const StoryModal: React.FC<StoryModalProps> = ({
         </button>
       )}
 
-      {/* Story Intro */}
-      <div className="p-2 bg-[#0b132b] border border-[#4a64b4]/50 rounded-lg flex flex-col gap-1 text-[11px] text-[#dce7ff] leading-snug">
-        <strong className="text-[#ffe18d] text-[11px]">A Lenda do Reino de Eden</strong>
-        <p className="m-0">
-          O Rei Egger aprisionou a Princesa na Torre Sombria. Vença 50 salas com as mecânicas clássicas de Guardiões do Castelo para resgatá-la.
+      {/* Biblical Foundation Verse */}
+      <div className="p-2.5 bg-[#0b132b] border border-[#ffe18d]/60 rounded-lg flex flex-col gap-1 text-[10px] text-[#dce7ff] leading-snug">
+        <strong className="text-[#ffe18d] text-[11px]">Provérbios 4:23 (NAA)</strong>
+        <p className="m-0 italic text-[#fff3cc]">
+          “De tudo o que se deve guardar, guarde bem o seu coração, porque dele procedem as fontes da vida.”
+        </p>
+        <p className="m-0 text-[#c7d6fa]">
+          Entre no Castelo, recupere as 4 partes do coração em cada andar e suba até o topo.
         </p>
       </div>
 
       {/* Controls Quick Reference */}
       <div className="p-2 bg-[#0b132b] border border-[#4a64b4]/50 rounded-lg flex flex-col gap-1 text-[10px] text-[#c7d6fa] leading-snug">
         <strong className="text-[#71ddee] text-[11px]">Controles</strong>
-        <p className="m-0">Direcional / Setas / WASD: mover · A / Z: empurrar · B / X: puxar · L / Q: magia · R / E: poder especial · SELECT: dica · START: pausa, desfazer e reiniciar.</p>
+        <p className="m-0">Direcional / Setas / WASD: mover · A / Z: empurrar · B / X: puxar · L / Q: magia · R / E: poder especial · SELECT: dica · START: pausa e reiniciar.</p>
       </div>
 
       {/* Core Mechanics */}
@@ -49,9 +52,9 @@ export const StoryModal: React.FC<StoryModalProps> = ({
         <div className="p-2 bg-[#0b132b] rounded-lg border border-[#4a64b4]/40 flex items-start gap-2">
           <PixelSpriteIcon spriteKey="HEART_FULL" alt="Coração" className="w-6 h-6 shrink-0 mt-0.5" />
           <div className="min-w-0">
-            <strong className="text-[#ffe18d] block">1. Corações e Joia</strong>
+            <strong className="text-[#ffe18d] block">1. As 4 Partes do Coração</strong>
             <span className="text-[#c7d6fa]">
-              Colete todos os corações para abrir o Baú. Ao pegar a Joia, os inimigos somem e a saída abre.
+              Resolva os enigmas para coletar a 1ª, 2ª e 3ª partes. A 4ª parte está sempre dentro do baú, que abre ao reunir as três primeiras. Com o coração completo (4/4), os inimigos somem e a escada para o próximo andar se abre!
             </span>
           </div>
         </div>
@@ -102,7 +105,7 @@ export const StoryModal: React.FC<StoryModalProps> = ({
             <PixelSpriteIcon spriteKey="GOLG_DRAGON" alt="Golg" className="w-6 h-6 shrink-0" />
             <div className="min-w-0">
               <strong className="text-[#ff9554] block">GOLG</strong>
-              <span>Acorda no último coração e cospe fogo na direção em que olha.</span>
+              <span>Acorda na 3ª parte e cospe fogo na direção em que olha.</span>
             </div>
           </div>
 
@@ -110,7 +113,7 @@ export const StoryModal: React.FC<StoryModalProps> = ({
             <PixelSpriteIcon spriteKey="SKULL" alt="Skull" className="w-6 h-6 shrink-0" />
             <div className="min-w-0">
               <strong className="text-[#b8dce5] block">SKULL</strong>
-              <span>Persegue após o último coração, mas não entra na grama.</span>
+              <span>Persegue após a 3ª parte, mas não entra na grama.</span>
             </div>
           </div>
 

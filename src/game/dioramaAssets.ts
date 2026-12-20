@@ -427,7 +427,7 @@ export function createThemeTexturePack(theme: WorldTheme, maxAnisotropy: number)
     if (!loaded || disposed) return;
     const surfaces = [
       [floor, floorMaterial(theme)], [wallTop, 'wall'], [wallSide, 'wall'],
-      [grass, 'grass'], [sand, 'sand'], [wood, 'wood'], [tree, 'tree'],
+      [grass, 'grass'], [sand, 'sand'], [water, 'water'], [wood, 'wood'], [tree, 'tree'],
     ] as const;
     for (const [texture, material] of surfaces) {
       const source = terrainTile(material, theme);
@@ -893,22 +893,36 @@ export function createChestModel(): THREE.Group {
 
   group.add(lidPivot);
 
-  // 3. Hovering Diamond-Cut Magical Jewel with crisp dark outline & facet creases
+  // 3. Hovering Radiant 4th Heart Piece (completes the Heart when collected!)
+  const heartShape = new THREE.Shape();
+  heartShape.moveTo(0, -0.22);
+  heartShape.bezierCurveTo(0.30, -0.02, 0.32, 0.26, 0.13, 0.26);
+  heartShape.bezierCurveTo(0.04, 0.26, 0, 0.17, 0, 0.13);
+  heartShape.bezierCurveTo(0, 0.17, -0.04, 0.26, -0.13, 0.26);
+  heartShape.bezierCurveTo(-0.32, 0.26, -0.30, -0.02, 0, -0.22);
+  const chestHeartGeo = new THREE.ExtrudeGeometry(heartShape, {
+    depth: 0.12,
+    bevelEnabled: true,
+    bevelThickness: 0.05,
+    bevelSize: 0.04,
+    bevelSegments: 2
+  });
+  chestHeartGeo.center();
+
   const jewel = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.24, 0),
+    chestHeartGeo,
     new THREE.MeshPhysicalMaterial({
-      color: 0x4ae8ff,
-      emissive: 0x1fb8ff,
-      emissiveIntensity: 0.9,
-      roughness: 0.08,
+      color: 0xff3b64,
+      emissive: 0xff1e42,
+      emissiveIntensity: 0.85,
+      roughness: 0.12,
       metalness: 0.15,
       clearcoat: 1.0
     })
   );
-  jewel.position.set(0, 0.72, 0);
+  jewel.position.set(0, 0.78, 0);
   jewel.visible = false;
   addInkOutline(jewel, 0.022);
-  addEdgeCreases(jewel, 20);
   group.add(jewel);
 
   group.scale.setScalar(0.80);
@@ -1068,19 +1082,29 @@ export function createExitDoorModel(theme: WorldTheme): THREE.Group {
   addEdgeCreases(keystone, 20);
   group.add(keystone);
 
-  // Glowing golden exit portal inside doorway
+  // Ascending Golden Castle Staircase inside doorway leading to the next floor
   const portalGlow = new THREE.Mesh(
     new THREE.PlaneGeometry(0.68, 0.96),
     makeMat({
-      color: 0xfff3b0,
-      emissive: 0xffc83b,
-      emissiveIntensity: 1.2,
+      color: 0xfff7c8,
+      emissive: 0xffcf4f,
+      emissiveIntensity: 1.15,
       roughness: 0.1
     })
   );
-  portalGlow.position.set(0, 0.48, 0.02);
+  portalGlow.position.set(0, 0.48, -0.08);
   portalGlow.visible = false;
   group.add(portalGlow);
+
+  for (let i = 0; i < 4; i++) {
+    const stepMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.62 - i * 0.04, 0.16, 0.16),
+      makeMat({ color: i === 3 ? 0xf7d67a : 0xc9a36b, roughness: 0.55 })
+    );
+    stepMesh.position.set(0, 0.08 + i * 0.16, 0.24 - i * 0.11);
+    addEdgeCreases(stepMesh, 24);
+    group.add(stepMesh);
+  }
 
   // Twin golden locked doors pivoted on outer edges with crisp edge contrast
   const gateLeft = new THREE.Group();
