@@ -21,6 +21,7 @@ import { PixelSpriteIcon } from './components/PixelSpriteIcon';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { auth, iniciarLogin, ssoPronto } from './sso';
 import { saveAndReturn } from './portal';
+import { acabouDeAtualizar, procurarAtualizacoes } from './updates';
 
 const SKIN_STORAGE_KEY = 'NEW_LOLO_HERO_SKIN_V1';
 const GFX_STORAGE_KEY = 'NEW_LOLO_GRAPHICS_MODE_V1';
@@ -78,6 +79,22 @@ export default function App() {
   }, [leaving]);
   const [muted, setMuted] = useState(sound.getIsMuted());
   const wasPlayingRef = useRef(false);
+
+  // Configurações › Procurar atualizações
+  const [updateStatus, setUpdateStatus] = useState<string>(() => acabouDeAtualizar() ? '✅ Aplicação atualizada com sucesso.' : 'Mantenha o jogo na versão mais recente');
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const handleCheckUpdates = useCallback(async () => {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    setUpdateStatus('🔍 Procurando atualizações...');
+    const resultado = await procurarAtualizacoes();
+    if (resultado === 'recarregando') {
+      setUpdateStatus('🔄 Reiniciando com a versão nova...');
+      return;
+    }
+    setUpdateStatus(resultado === 'atualizado' ? '✔ Você já está na versão mais recente.' : 'Sem conexão. Tente de novo.');
+    setCheckingUpdate(false);
+  }, [checkingUpdate]);
 
   const handleToggleMute = useCallback(() => {
     setMuted(sound.toggleMute());
@@ -438,6 +455,8 @@ export default function App() {
       return <>
         {item('Visual', handleToggleGraphicsMode, graphicsMode === '3D_ALBW' ? '3D Diorama' : '2D GBA')}
         {graphicsMode === '2D_GBA' && item('Efeito CRT', () => setCrtEnabled(value => !value), crtEnabled ? 'Ligado' : 'Desligado', undefined, crtEnabled)}
+        <h3 className="pause-section">Atualizações</h3>
+        {item('🔄 Procurar atualizações', () => { void handleCheckUpdates(); }, updateStatus)}
       </>;
     }
     if (panel.jornada === 'Fases') {
