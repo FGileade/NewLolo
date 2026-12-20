@@ -457,7 +457,7 @@ export default function App() {
         {graphicsMode === '2D_GBA' && item('Efeito CRT', () => setCrtEnabled(value => !value), crtEnabled ? 'Ligado' : 'Desligado', undefined, crtEnabled)}
         <h3 className="pause-section">Atualizações</h3>
         {item('🔄 Procurar atualizações', () => { void handleCheckUpdates(); }, updateStatus)}
-        <p className="pause-note">{versaoDoBuild()}</p>
+        <p className="pause-note" style={{ whiteSpace: 'pre-line' }}>{versaoDoBuild()}</p>
       </>;
     }
     if (panel.jornada === 'Fases') {

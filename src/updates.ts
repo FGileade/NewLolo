@@ -59,5 +59,5 @@ export function versaoDoBuild(): string {
     day: '2-digit', month: '2-digit', year: 'numeric',
     hour: '2-digit', minute: '2-digit',
   });
-  return `Versão ${__BUILD_SHA__} · ${quando.replace(',', ' às')}`;
+  return `Versão: ${__BUILD_SHA__}\nPublicada em: ${quando.replace(',', ' às')}`;
 }
