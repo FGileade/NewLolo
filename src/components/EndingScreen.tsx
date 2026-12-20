@@ -7,6 +7,7 @@ import React, { useEffect } from 'react';
 import { Sparkles, Home } from 'lucide-react';
 import { sound } from '../game/sound';
 import { HeroSkin, spriteAtlas } from '../game/spriteAtlas';
+import { LEVELS } from '../game/levels';
 import { PixelSpriteIcon } from './PixelSpriteIcon';
 
 interface EndingScreenProps {
@@ -32,29 +33,29 @@ export const EndingScreen: React.FC<EndingScreenProps> = ({ score, heroSkin, onG
 
       {/* Hero Characters Reunited */}
       <div className="flex items-center justify-center gap-4 px-4 py-2 rounded-xl bg-[#141b1b]/70 border border-[#f1c471]/65 w-full max-w-[250px]">
-        <PixelSpriteIcon spriteKey={heroKey} alt="Guardião" className="w-10 h-10 animate-bounce" />
+        <PixelSpriteIcon spriteKey={heroKey} alt="O Guardião" className="w-10 h-10 animate-bounce" />
         <PixelSpriteIcon spriteKey="HEART_FULL" alt="Coração" className="w-6 h-6 animate-pulse" />
         <PixelSpriteIcon
           spriteKey="PRINCESS_LALA"
-          alt="Princesa"
+          alt="A Guardiã"
           className="w-10 h-10 animate-bounce [animation-delay:0.2s]"
         />
       </div>
 
       <div className="flex flex-col items-center gap-1">
         <h1 className="text-xs sm:text-sm font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-[#fce2ca] via-[#ffe18d] to-[#f1c471] m-0">
-          A PRINCESA ESTÁ SALVA!
+          TOPO DO CASTELO ALCANÇADO!
         </h1>
-        <p className="text-[8px] text-[#fce2ca]/90 max-w-[250px] leading-relaxed m-0">
-          Você superou os 5 mundos e todas as 50 salas do Rei Egger!
+        <p className="text-[7px] text-[#ffe18d]/95 italic max-w-[260px] leading-relaxed m-0">
+          “De tudo o que se deve guardar, guarde bem o seu coração, porque dele procedem as fontes da vida.” — Provérbios 4:23 (NAA)
         </p>
       </div>
 
       {/* Final Statistics Box */}
       <div className="w-full max-w-[250px] p-2 bg-[#141b1b]/90 border border-[#d78b4a]/70 rounded-lg flex flex-col gap-1 text-[9px]">
         <div className="flex items-center justify-between text-slate-300">
-          <span>SALAS:</span>
-          <span className="text-[#adbc3a] font-bold">50 / 50</span>
+          <span>ANDARES:</span>
+          <span className="text-[#adbc3a] font-bold">{LEVELS.length} / {LEVELS.length}</span>
         </div>
         <div className="flex items-center justify-between text-slate-300">
           <span>PONTOS:</span>

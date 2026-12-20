@@ -8,7 +8,7 @@ import React, { useState } from 'react';
 import { RoomDefinition, PlayerState, HeartFramer, SpecialPowerType } from '../game/types';
 import { HeroSkin, spriteAtlas, SpriteKey } from '../game/spriteAtlas';
 import { sound } from '../game/sound';
-import { Volume2, VolumeX, RotateCcw, Undo2, HelpCircle, Pause, RefreshCw, Box } from 'lucide-react';
+import { Volume2, VolumeX, RotateCcw, HelpCircle, Pause, RefreshCw, Box } from 'lucide-react';
 import { PixelSpriteIcon } from './PixelSpriteIcon';
 
 export type GraphicsMode = '3D_ALBW' | '2D_GBA';
@@ -21,7 +21,7 @@ interface NESHudProps {
   graphicsMode: GraphicsMode;
   onToggleGraphicsMode: () => void;
   onResetRoom: () => void;
-  onUndo: () => void;
+  onUndo?: () => void;
   onUsePower: () => void;
   onPause: () => void;
   crtEnabled: boolean;
@@ -42,7 +42,6 @@ export const NESHud: React.FC<NESHudProps> = ({
   graphicsMode,
   onToggleGraphicsMode,
   onResetRoom,
-  onUndo,
   onUsePower,
   onPause
 }) => {
@@ -166,14 +165,6 @@ export const NESHud: React.FC<NESHudProps> = ({
       {/* Quick Action Toolbar */}
       <div className="flex items-center justify-between gap-1 text-[10px]">
         <div className="flex items-center gap-1.5">
-          <button
-            onClick={onUndo}
-            title="Desfazer movimento (U)"
-            className="flex items-center gap-1 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-900 border border-slate-700 hover:border-amber-400/50 rounded-lg text-slate-200 transition-colors"
-          >
-            <Undo2 size={13} className="text-amber-400" />
-            <span className="text-[9px]">DESFAZER</span>
-          </button>
 
           <button
             onClick={onResetRoom}

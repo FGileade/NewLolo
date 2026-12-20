@@ -7,14 +7,14 @@
 
 import React, { useRef, useEffect, useCallback } from 'react';
 import { Direction, SpecialPowerType } from '../game/types';
-import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Wand2, RotateCcw, Undo2, Sparkles } from 'lucide-react';
+import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Wand2, RotateCcw, Sparkles } from 'lucide-react';
 
 interface MobileControlsProps {
   onMove: (dir: Direction) => void;
   onShoot: () => void;
   onUsePower: () => void;
   onReset: () => void;
-  onUndo: () => void;
+  onUndo?: () => void;
   powerType: SpecialPowerType | null;
   powerAvailable: boolean;
 }
@@ -24,7 +24,6 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
   onShoot,
   onUsePower,
   onReset,
-  onUndo,
   powerType,
   powerAvailable
 }) => {
@@ -151,17 +150,8 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
           </button>
         </div>
 
-        {/* Center Undo & Reset buttons */}
+        {/* Center Reset button */}
         <div className="flex flex-col items-center gap-2">
-          <button
-            onTouchStart={(e) => { e.preventDefault(); handleActionPress(onUndo, true); }}
-            onClick={(e) => { e.preventDefault(); handleActionPress(onUndo, false); }}
-            title="Desfazer (U)"
-            className="flex items-center gap-1 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-900 border border-slate-600 rounded-md text-amber-300 shadow active:scale-95 transition-transform"
-          >
-            <Undo2 size={12} />
-            <span className="text-[8px]">DESFAZER</span>
-          </button>
 
           <button
             onTouchStart={(e) => { e.preventDefault(); handleActionPress(onReset, true); }}

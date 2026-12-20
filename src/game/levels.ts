@@ -63,9 +63,9 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     id: 2,
     world: 1,
     roomNumber: 2,
-    worldName: 'O Castelo Esmeralda',
-    name: 'O Olhar da Medusa',
-    subtitle: 'Escudo Protetor',
+    worldName: 'Pátio da Vigília',
+    name: 'Porta da Prudência',
+    subtitle: 'Escudo da Verdade',
     hint: 'Medusas são imunes a magia! Empurre blocos para bloquear a visão dela antes de cruzar a fila ou coluna.',
     theme: 'CASTLE',
     grid: gridFromAscii([
@@ -104,9 +104,9 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     id: 3,
     world: 1,
     roomNumber: 3,
-    worldName: 'O Castelo Esmeralda',
-    name: 'A Balsa do Fosso',
-    subtitle: 'Magia de Ovos e Rios',
+    worldName: 'Pátio da Vigília',
+    name: 'Travessia das Águas',
+    subtitle: 'Caminho sobre o Rio',
     hint: 'Pegue o coração azul, transforme o Snakey em ovo e empurre-o para o fosso pela abertura central.',
     theme: 'CASTLE',
     grid: gridFromAscii([
@@ -143,10 +143,10 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     id: 4,
     world: 1,
     roomNumber: 4,
-    worldName: 'O Castelo Esmeralda',
-    name: 'O Sono dos Dragões',
-    subtitle: 'Golg Direcional',
-    hint: 'Os Golg acordam no último coração e lançam fogo para baixo. Fique fora das colunas deles ou use os blocos como escudo.',
+    worldName: 'Pátio da Vigília',
+    name: 'Vigília do Silêncio',
+    subtitle: 'Olhar Vigilante',
+    hint: 'Os Golg acordam ao pegar a 3ª parte e lançam fogo para baixo. Fique fora das colunas deles ou use os blocos como escudo.',
     theme: 'CASTLE',
     grid: gridFromAscii([
       '####...####',
@@ -166,8 +166,7 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     hearts: [
       { x: 1, y: 1, shots: 0 },
       { x: 9, y: 1, shots: 0 },
-      { x: 1, y: 9, shots: 0 },
-      { x: 9, y: 9, shots: 0 }
+      { x: 1, y: 9, shots: 0 }
     ],
     emeralds: [
       { x: 2, y: 5 },
@@ -185,9 +184,9 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     id: 5,
     world: 1,
     roomNumber: 5,
-    worldName: 'O Castelo Esmeralda',
-    name: 'A Galeria dos Espelhos',
-    subtitle: 'Fogo Cruzado',
+    worldName: 'Pátio da Vigília',
+    name: 'Galeria do Cuidado',
+    subtitle: 'Firmeza no Coração',
     hint: 'Recolha os corações nas alas laterais. No corredor central, empurre os dois blocos de baixo para a linha das Medusas antes de atravessar.',
     theme: 'CASTLE',
     grid: gridFromAscii([
@@ -226,9 +225,9 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     id: 6,
     world: 1,
     roomNumber: 6,
-    worldName: 'O Castelo Esmeralda',
-    name: 'O Santuário da Grama',
-    subtitle: 'Crânios e Grama Segura',
+    worldName: 'Pátio da Vigília',
+    name: 'Abrigo do Refúgio',
+    subtitle: 'Grama Segura',
     hint: 'Pegue primeiro os corações nas duas alas. Use a trilha de grama para chegar ao baú quando as caveiras acordarem.',
     theme: 'CASTLE',
     grid: gridFromAscii([
@@ -267,9 +266,9 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     id: 7,
     world: 1,
     roomNumber: 7,
-    worldName: 'O Castelo Esmeralda',
-    name: 'O Martelo do Ferreiro',
-    subtitle: 'Poder Especial: Martelo',
+    worldName: 'Pátio da Vigília',
+    name: 'Forja da Perseverança',
+    subtitle: 'Poder: Martelo',
     hint: 'Reúna os dois corações da oficina e use o martelo (R ou E) para abrir a passagem central até o cofre.',
     theme: 'CASTLE',
     specialPower: { type: 'HAMMER', heartsNeeded: 2 },
@@ -309,9 +308,9 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     id: 8,
     world: 1,
     roomNumber: 8,
-    worldName: 'O Castelo Esmeralda',
-    name: 'As Dunas do Tatu',
-    subtitle: 'Areia Lenta e Alma',
+    worldName: 'Pátio da Vigília',
+    name: 'Vereda do Deserto',
+    subtitle: 'Passos Firmes',
     hint: 'Contorne o salão pelas laterais ou proteja-se na grama. A areia desacelera o Guardião e o Alma rola quando encontra uma linha livre.',
     theme: 'CASTLE',
     grid: gridFromAscii([
@@ -349,9 +348,9 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     id: 9,
     world: 1,
     roomNumber: 9,
-    worldName: 'O Castelo Esmeralda',
-    name: 'A Ponte da Don Medusa',
-    subtitle: 'Poder Especial: Ponte',
+    worldName: 'Pátio da Vigília',
+    name: 'Ponte da Fidelidade',
+    subtitle: 'Poder: Ponte',
     hint: 'Recolha os corações do lado sul e crie uma ponte (R ou E). Atravesse pelo centro, usando os muros para interromper a visão da Don Medusa.',
     theme: 'CASTLE',
     specialPower: { type: 'BRIDGE', heartsNeeded: 2 },
@@ -390,9 +389,9 @@ const WORLD_1_ROOMS: RoomDefinition[] = [
     id: 10,
     world: 1,
     roomNumber: 10,
-    worldName: 'O Castelo Esmeralda',
-    name: 'A Sala do Trono Real',
-    subtitle: 'Leeper & Rotação de Seta',
+    worldName: 'Pátio da Vigília',
+    name: 'Salão do Conselho',
+    subtitle: 'Seta da Direção',
     hint: 'O bloco protege o centro do raio da Medusa. Pegue dois corações e gire a seta (R ou E) para abrir o caminho ao trono. Evite ficar encurralado pelo Leeper.',
     theme: 'CASTLE',
     specialPower: { type: 'ARROW_ROTATE', heartsNeeded: 2 },
@@ -446,8 +445,8 @@ interface BlueprintTemplate {
 const WORLD_2_TEMPLATES: BlueprintTemplate[] = [
   // 2A: River Crossing with Snakey Raft + Grass Island
   {
-    namePrefix: 'Riacho das Ninfas',
-    subtitle: 'Balsas e Ilhas',
+    namePrefix: 'Riacho da Vida',
+    subtitle: 'Águas Tranquilas',
     hint: 'Use a magia no Snakey e empurre o ovo no rio para alcançar a ilha norte com segurança.',
     ascii: [
       '...........',
@@ -477,8 +476,8 @@ const WORLD_2_TEMPLATES: BlueprintTemplate[] = [
   },
   // 2B: Rocky Shield vs Medusa in the Gardens
   {
-    namePrefix: 'Bosque do Rocky',
-    subtitle: 'Escudo Vivo',
+    namePrefix: 'Bosque do Abrigo',
+    subtitle: 'Proteção Firme',
     hint: 'Rocky persegue sem matar e bloqueia raios da Medusa! Use-o junto com blocos para cruzar o bosque.',
     ascii: [
       '...........',
@@ -508,8 +507,8 @@ const WORLD_2_TEMPLATES: BlueprintTemplate[] = [
   },
   // 2C: Bridge Power across Twin Canals
   {
-    namePrefix: 'Canais de Esmeralda',
-    subtitle: 'Poder Especial: Ponte',
+    namePrefix: 'Canais da Sabedoria',
+    subtitle: 'Poder: Ponte',
     hint: 'Colete 2 corações para liberar a PONTE (R/E) e construa passagem sobre o segundo canal.',
     specialPower: { type: 'BRIDGE', heartsNeeded: 2 },
     ascii: [
@@ -540,8 +539,8 @@ const WORLD_2_TEMPLATES: BlueprintTemplate[] = [
   },
   // 2D: Leeper & Grass Maze
   {
-    namePrefix: 'Labirinto do Leeper',
-    subtitle: 'Dorminhoco Estratégico',
+    namePrefix: 'Horto da Paciência',
+    subtitle: 'Caminho Sereno',
     hint: 'Deixe o Leeper dormir em um lugar útil — cuidado para não trancar sua própria passagem!',
     ascii: [
       '...........',
@@ -571,8 +570,8 @@ const WORLD_2_TEMPLATES: BlueprintTemplate[] = [
   },
   // 2E: Hammer Garden Gate + Don Medusa
   {
-    namePrefix: 'Portão das Flores',
-    subtitle: 'Poder Especial: Martelo',
+    namePrefix: 'Portal das Fontes',
+    subtitle: 'Poder: Martelo',
     hint: 'Quebre a rocha central com o MARTELO (R/E) após coletar 2 corações e desvie da Don Medusa!',
     specialPower: { type: 'HAMMER', heartsNeeded: 2 },
     ascii: [
@@ -606,7 +605,7 @@ const WORLD_2_TEMPLATES: BlueprintTemplate[] = [
 const WORLD_3_TEMPLATES: BlueprintTemplate[] = [
   // 3A: One-Way Crystal Corridors + Arrow Rotator
   {
-    namePrefix: 'Salão das Setas',
+    namePrefix: 'Salão da Direção',
     subtitle: 'Poder: Girar Seta',
     hint: 'As setas bloqueiam o sentido contrário! Colete 2 corações e use Girar Seta (R/E) para abrir retorno.',
     specialPower: { type: 'ARROW_ROTATE', heartsNeeded: 2 },
@@ -638,8 +637,8 @@ const WORLD_3_TEMPLATES: BlueprintTemplate[] = [
   },
   // 3B: Crystal Sand & Alma Ambush
   {
-    namePrefix: 'Gruta de Quartzo',
-    subtitle: 'Areia e Emboscada',
+    namePrefix: 'Gruta da Clareza',
+    subtitle: 'Areia e Cuidado',
     hint: 'A areia cristalina retarda seus passos. Sele o Alma em ovo ou bloqueie seu corredor com caixas!',
     ascii: [
       '...........',
@@ -669,8 +668,8 @@ const WORLD_3_TEMPLATES: BlueprintTemplate[] = [
   },
   // 3C: Subterranean River & Hammer
   {
-    namePrefix: 'Lago Subterrâneo',
-    subtitle: 'Martelo e Balsa',
+    namePrefix: 'Nascente Escondida',
+    subtitle: 'Martelo e Travessia',
     hint: 'Empurre o ovo de Snakey no rio ou quebre a rocha da margem com o Martelo (R/E)!',
     specialPower: { type: 'HAMMER', heartsNeeded: 2 },
     ascii: [
@@ -701,8 +700,8 @@ const WORLD_3_TEMPLATES: BlueprintTemplate[] = [
   },
   // 3D: Twin Leeper & Medusa Cross
   {
-    namePrefix: 'Abismo das Sombras',
-    subtitle: 'Leeper Escudo',
+    namePrefix: 'Vale da Calma',
+    subtitle: 'Escudo de Pedra',
     hint: 'Atraia os Leepers para a linha de visão da Medusa antes de avançar ao baú!',
     ascii: [
       '...........',
@@ -733,8 +732,8 @@ const WORLD_3_TEMPLATES: BlueprintTemplate[] = [
   },
   // 3E: Don Medusa Cavern Bridge
   {
-    namePrefix: 'Ponte de Cristal',
-    subtitle: 'Poder Especial: Ponte',
+    namePrefix: 'Ponte do Entendimento',
+    subtitle: 'Poder: Ponte',
     hint: 'Construa uma ponte com o poder (R/E) longe da linha de tiro da Don Medusa!',
     specialPower: { type: 'BRIDGE', heartsNeeded: 2 },
     ascii: [
@@ -768,8 +767,8 @@ const WORLD_3_TEMPLATES: BlueprintTemplate[] = [
 const WORLD_4_TEMPLATES: BlueprintTemplate[] = [
   // 4A: Lava Canals & Bridge Builder
   {
-    namePrefix: 'Fosso de Magma',
-    subtitle: 'Lava e Ponte Mágica',
+    namePrefix: 'Fosso da Prova',
+    subtitle: 'Firmeza e Ponte',
     hint: 'A lava é letal para ovos! Colete 2 corações e use a PONTE (R/E) para cruzar o canal de magma.',
     specialPower: { type: 'BRIDGE', heartsNeeded: 2 },
     ascii: [
@@ -800,9 +799,9 @@ const WORLD_4_TEMPLATES: BlueprintTemplate[] = [
   },
   // 4B: Desert Sand & Double Golg
   {
-    namePrefix: 'Altar das Chamas',
-    subtitle: 'Fogo Cruzado',
-    hint: 'Bloqueie os dragões Golg antes de pegar o último coração — a areia dificulta desviar das bolas de fogo!',
+    namePrefix: 'Altar da Justiça',
+    subtitle: 'Guarde o Coração',
+    hint: 'Bloqueie os dragões Golg antes de pegar a 3ª parte — a areia dificulta desviar das bolas de fogo!',
     ascii: [
       '...........',
       '...........',
@@ -820,8 +819,7 @@ const WORLD_4_TEMPLATES: BlueprintTemplate[] = [
     hearts: [
       { x: 1, y: 3, shots: 2 },
       { x: 9, y: 3, shots: 1 },
-      { x: 1, y: 8, shots: 0 },
-      { x: 9, y: 8, shots: 0 }
+      { x: 1, y: 8, shots: 0 }
     ],
     emeralds: [{ x: 4, y: 4 }, { x: 6, y: 4 }],
     enemies: [
@@ -833,7 +831,7 @@ const WORLD_4_TEMPLATES: BlueprintTemplate[] = [
   },
   // 4C: Hammer Vault with Don Medusa
   {
-    namePrefix: 'Cofre do Sol',
+    namePrefix: 'Cofre da Retidão',
     subtitle: 'Poder: Martelo',
     hint: 'Quebre a barreira de rocha no momento exato em que a Don Medusa estiver do outro lado!',
     specialPower: { type: 'HAMMER', heartsNeeded: 2 },
@@ -865,8 +863,8 @@ const WORLD_4_TEMPLATES: BlueprintTemplate[] = [
   },
   // 4D: Lava Bridges & One-Way Arrows
   {
-    namePrefix: 'Caminho Solar',
-    subtitle: 'Setas sobre Magma',
+    namePrefix: 'Caminho da Verdade',
+    subtitle: 'Poder: Girar Seta',
     hint: 'Use Girar Seta (R/E) para inverter a passagem bloqueada e escapar do Leeper e dos Crânios!',
     specialPower: { type: 'ARROW_ROTATE', heartsNeeded: 2 },
     ascii: [
@@ -898,7 +896,7 @@ const WORLD_4_TEMPLATES: BlueprintTemplate[] = [
   // 4E: Sanctuary of Rocky & Medusa
   {
     namePrefix: 'Colunas de Ouro',
-    subtitle: 'Fogo Cruzado Solar',
+    subtitle: 'Lâmpada para os Pés',
     hint: 'Medusas protegem as laterais. Empurre blocos na coluna central e use o Rocky como escudo móvel!',
     ascii: [
       '...........',
@@ -932,9 +930,9 @@ const WORLD_4_TEMPLATES: BlueprintTemplate[] = [
 const WORLD_5_TEMPLATES: BlueprintTemplate[] = [
   // 5A: Shadow Fortress Guard
   {
-    namePrefix: 'Bastilha do Rei Egger',
-    subtitle: 'Guarda Imperial',
-    hint: 'Coordene a proteção contra Medusa, Golg e Crânios! Ao pegar a Joia no baú, todos os inimigos desaparecem!',
+    namePrefix: 'Muralha da Fé',
+    subtitle: 'Guarda Firme',
+    hint: 'Reúna as 3 partes e abra o baú para pegar a 4ª parte: os inimigos somem e a escada se abre!',
     ascii: [
       '...........',
       '...........',
@@ -952,8 +950,7 @@ const WORLD_5_TEMPLATES: BlueprintTemplate[] = [
     hearts: [
       { x: 1, y: 3, shots: 2 },
       { x: 9, y: 3, shots: 2 },
-      { x: 1, y: 7, shots: 0 },
-      { x: 9, y: 7, shots: 0 }
+      { x: 1, y: 7, shots: 0 }
     ],
     emeralds: [{ x: 4, y: 4 }, { x: 6, y: 4 }, { x: 5, y: 6 }],
     enemies: [
@@ -966,8 +963,8 @@ const WORLD_5_TEMPLATES: BlueprintTemplate[] = [
   },
   // 5B: Shadow Moat & Bridge Power
   {
-    namePrefix: 'Fosso das Trevas',
-    subtitle: 'Poder: Ponte Sombria',
+    namePrefix: 'Abismo da Provação',
+    subtitle: 'Poder: Ponte',
     hint: 'Construa a ponte com o poder (R/E) e sele o Alma ou Snakey para atravessar com segurança.',
     specialPower: { type: 'BRIDGE', heartsNeeded: 2 },
     ascii: [
@@ -987,8 +984,7 @@ const WORLD_5_TEMPLATES: BlueprintTemplate[] = [
     hearts: [
       { x: 1, y: 7, shots: 2 },
       { x: 9, y: 7, shots: 2 },
-      { x: 1, y: 1, shots: 0 },
-      { x: 9, y: 1, shots: 0 }
+      { x: 1, y: 1, shots: 0 }
     ],
     emeralds: [{ x: 4, y: 5 }, { x: 6, y: 5 }],
     enemies: [
@@ -1000,10 +996,10 @@ const WORLD_5_TEMPLATES: BlueprintTemplate[] = [
   },
   // 5C: Hammer Citadel
   {
-    namePrefix: 'Cidadela de Obsidiana',
-    subtitle: 'Poder: Martelo Real',
+    namePrefix: 'Cidadela da Esperança',
+    subtitle: 'Poder: Martelo',
     hint: 'Quebre a rocha do cofre com o MARTELO (R/E) e proteja-se do fogo cruzado dos dragões!',
-    specialPower: { type: 'HAMMER', heartsNeeded: 3 },
+    specialPower: { type: 'HAMMER', heartsNeeded: 2 },
     ascii: [
       '...........',
       '...........',
@@ -1021,8 +1017,7 @@ const WORLD_5_TEMPLATES: BlueprintTemplate[] = [
     hearts: [
       { x: 1, y: 4, shots: 2 },
       { x: 9, y: 4, shots: 2 },
-      { x: 5, y: 7, shots: 0 },
-      { x: 1, y: 1, shots: 0 }
+      { x: 5, y: 7, shots: 0 }
     ],
     emeralds: [{ x: 4, y: 5 }, { x: 6, y: 5 }],
     enemies: [
@@ -1035,7 +1030,7 @@ const WORLD_5_TEMPLATES: BlueprintTemplate[] = [
   },
   // 5D: Arrow Maze of Egger
   {
-    namePrefix: 'Salão dos Espinhos',
+    namePrefix: 'Pátio do Domínio',
     subtitle: 'Poder: Girar Seta',
     hint: 'Inverta a seta da câmara real com Girar Seta (R/E) depois de neutralizar a patrulha.',
     specialPower: { type: 'ARROW_ROTATE', heartsNeeded: 2 },
@@ -1069,10 +1064,10 @@ const WORLD_5_TEMPLATES: BlueprintTemplate[] = [
   },
   // 5E: Grand Finale Throne Room (Rescue Princess Lala!)
   {
-    namePrefix: 'O Trono do Rei Egger',
-    subtitle: 'Desafio Final da Torre',
-    hint: 'O desafio supremo! Combine blocos, grama segura, Martelo (R/E) e magia para libertar a Princesa!',
-    specialPower: { type: 'HAMMER', heartsNeeded: 3 },
+    namePrefix: 'Alto da Torre',
+    subtitle: 'Caminho ao Topo',
+    hint: 'O andar mais alto do Castelo! Reúna as 3 partes, use o Martelo (R/E) e abra o baú para completar o coração!',
+    specialPower: { type: 'HAMMER', heartsNeeded: 2 },
     ascii: [
       '...........',
       '...........',
@@ -1090,9 +1085,7 @@ const WORLD_5_TEMPLATES: BlueprintTemplate[] = [
     hearts: [
       { x: 1, y: 3, shots: 2 },
       { x: 9, y: 3, shots: 2 },
-      { x: 1, y: 7, shots: 1 },
-      { x: 9, y: 7, shots: 1 },
-      { x: 5, y: 8, shots: 0 }
+      { x: 5, y: 8, shots: 1 }
     ],
     emeralds: [{ x: 4, y: 5 }, { x: 6, y: 5 }, { x: 5, y: 6 }],
     enemies: [
@@ -1141,7 +1134,7 @@ function buildWorldRooms(
 
     const isGrandFinale = world === 5 && roomNumber === 10;
     const roomName = isGrandFinale
-      ? 'O Resgate Final da Princesa'
+      ? 'O Topo do Castelo'
       : isSecondTier
       ? `${tpl.namePrefix} II`
       : tpl.namePrefix;
@@ -1152,7 +1145,7 @@ function buildWorldRooms(
       roomNumber,
       worldName,
       name: roomName,
-      subtitle: isGrandFinale ? 'Batalha Final — Torre Sombria' : tpl.subtitle,
+      subtitle: isGrandFinale ? 'Fontes da Vida — Provérbios 4:23' : tpl.subtitle,
       hint: tpl.hint,
       theme,
       specialPower: tpl.specialPower ? { ...tpl.specialPower } : undefined,
@@ -1181,8 +1174,8 @@ function buildWorldRooms(
 
 export const LEVELS: RoomDefinition[] = [
   ...WORLD_1_ROOMS,
-  ...buildWorldRooms(2, 'Os Jardins Encantados', 'GARDENS', WORLD_2_TEMPLATES),
-  ...buildWorldRooms(3, 'As Cavernas de Cristal', 'CRYSTAL_CAVERN', WORLD_3_TEMPLATES),
-  ...buildWorldRooms(4, 'O Templo Solar Antigo', 'SUN_TEMPLE', WORLD_4_TEMPLATES),
-  ...buildWorldRooms(5, 'A Torre Sombria do Rei Egger', 'SHADOW_TOWER', WORLD_5_TEMPLATES)
+  ...buildWorldRooms(2, 'Jardim das Águas Vivas', 'GARDENS', WORLD_2_TEMPLATES),
+  ...buildWorldRooms(3, 'Cavernas do Discernimento', 'CRYSTAL_CAVERN', WORLD_3_TEMPLATES),
+  ...buildWorldRooms(4, 'Templo da Luz', 'SUN_TEMPLE', WORLD_4_TEMPLATES),
+  ...buildWorldRooms(5, 'Torre da Firmeza', 'SHADOW_TOWER', WORLD_5_TEMPLATES)
 ];

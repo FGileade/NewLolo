@@ -199,10 +199,12 @@ export function useGameEngine(options?: UseGameEngineOptions) {
     currentLevel: RoomDefinition;
     player: PlayerState;
     hearts: HeartFramer[];
+    chest: JewelChest;
   }>(() => ({
     currentLevel: liveRef.current.currentLevel,
     player: { ...liveRef.current.player },
-    hearts: liveRef.current.hearts.map(h => ({ ...h }))
+    hearts: liveRef.current.hearts.map(h => ({ ...h })),
+    chest: { ...liveRef.current.chest }
   }));
 
   const screenRef = useRef<GameScreen>(screen);
@@ -252,7 +254,8 @@ export function useGameEngine(options?: UseGameEngineOptions) {
     setHudState({
       currentLevel: s.currentLevel,
       player: { ...s.player },
-      hearts: s.hearts.map(h => ({ ...h }))
+      hearts: s.hearts.map(h => ({ ...h })),
+      chest: { ...s.chest }
     });
   }, []);
 
@@ -402,75 +405,8 @@ export function useGameEngine(options?: UseGameEngineOptions) {
   }, []);
 
   const undo = useCallback(() => {
-    const s = liveRef.current;
-    if (s.player.isDead || s.player.isVictory || historyRef.current.length === 0) return;
-
-    const prev = historyRef.current.pop()!;
-    sound.playSelect();
-
-    s.grid = cloneGrid(prev.grid);
-    s.player.x = prev.player.x;
-    s.player.y = prev.player.y;
-    s.player.renderX = prev.player.x;
-    s.player.renderY = prev.player.y;
-    s.player.fromX = prev.player.x;
-    s.player.fromY = prev.player.y;
-    s.player.targetX = prev.player.x;
-    s.player.targetY = prev.player.y;
-    s.player.dir = prev.player.dir;
-    s.player.shots = prev.player.shots;
-    s.player.powerAvailable = prev.player.powerAvailable;
-    s.player.powerUsed = prev.player.powerUsed;
-    s.player.isMoving = false;
-    s.player.isPushing = false;
-    s.player.moveProgress = 1;
-
-    s.hearts.forEach(h => {
-      const match = prev.hearts.find(ph => ph.id === h.id);
-      if (match) h.collected = match.collected;
-    });
-
-    s.emeralds.forEach(e => {
-      const match = prev.emeralds.find(pe => pe.id === e.id);
-      if (match) {
-        e.x = match.x;
-        e.y = match.y;
-        e.renderX = match.x;
-        e.renderY = match.y;
-      }
-    });
-
-    s.enemies.forEach(en => {
-      const match = prev.enemies.find(pen => pen.id === en.id);
-      if (match) {
-        en.x = match.x;
-        en.y = match.y;
-        en.renderX = match.x;
-        en.renderY = match.y;
-        en.dir = match.dir;
-        en.isEgg = match.isEgg;
-        en.eggTimer = match.eggTimer;
-        en.eggWobble = false;
-        en.isInWater = match.isInWater;
-        en.waterTimer = match.waterTimer;
-        en.isFlownAway = match.isFlownAway;
-        en.respawnTimer = match.respawnTimer;
-        en.isAwake = match.isAwake;
-        en.isSleepingObstacle = match.isSleepingObstacle;
-        en.isRolling = false;
-        en.vanished = match.vanished;
-      }
-    });
-
-    s.chest.isOpen = prev.chest.isOpen;
-    s.chest.isCollected = prev.chest.isCollected;
-    s.magicShot = null;
-    s.fireballs = [];
-    s.laserBeam = null;
-    activePushRef.current = null;
-    bufferedDirRef.current = null;
-    syncHud();
-  }, [syncHud]);
+    // Undo option intentionally disabled
+  }, []);
 
   // Trigger player death
   const triggerDeath = useCallback((reason: string) => {
@@ -1616,6 +1552,7 @@ export function useGameEngine(options?: UseGameEngineOptions) {
     setCrtEnabled,
     player: hudState.player,
     hearts: hudState.hearts,
+    chest: hudState.chest,
     movePlayer,
     pushObject,
     pullObject,

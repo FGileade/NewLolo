@@ -112,6 +112,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, her
 
     let animId: number;
     let lastTime = performance.now();
+    const prevVanished = new Set<string>();
+    let lastRoomId = -1;
 
     const renderFrame = (now: number) => {
       const dt = Math.min((now - lastTime) / 1000, 0.05);
@@ -353,6 +355,50 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ liveRef, crtEnabled, her
       // 11. Draw Medusa Laser Beams
       if (laserBeam?.active && !courtyardBeam) {
         GBASpriteRenderer.drawLaser(ctx, laserBeam, TILE_SIZE);
+      }
+
+      // 11b. Detect enemies vanishing on 4/4 Heart completion -> golden-ruby light burst!
+      if (currentLevel.id !== lastRoomId) {
+        lastRoomId = currentLevel.id;
+        prevVanished.clear();
+      }
+      enemies.forEach(en => {
+        if (en.vanished && !prevVanished.has(en.id)) {
+          prevVanished.add(en.id);
+          const cx = (en.renderX + 0.5) * TILE_SIZE;
+          const cy = (en.renderY + 0.5) * TILE_SIZE;
+          for (let i = 0; i < 6; i++) {
+            const ang = (Math.PI * 2 * i) / 6;
+            particlesRef.current.push({
+              id: `van_${en.id}_${i}_${time}`,
+              x: cx,
+              y: cy,
+              vx: Math.cos(ang) * (28 + Math.random() * 18),
+              vy: Math.sin(ang) * (28 + Math.random() * 18) - 10,
+              color: i % 2 === 0 ? '#ffe18d' : '#ff5e84',
+              size: 3.4,
+              alpha: 0.95,
+              life: 0,
+              maxLife: 0.65 + Math.random() * 0.25
+            });
+          }
+        }
+      });
+
+      // 11c. Gentle golden sparkles rising from the open staircase (row -1, col 5)
+      if (chest.isCollected && particlesRef.current.length < 24 && Math.random() < 0.22) {
+        particlesRef.current.push({
+          id: `st_${Math.random()}`,
+          x: (5.15 + Math.random() * 0.7) * TILE_SIZE,
+          y: -TILE_SIZE * 0.05,
+          vx: (Math.random() - 0.5) * 6,
+          vy: -18 - Math.random() * 14,
+          color: Math.random() > 0.35 ? '#ffe18d' : '#ffffff',
+          size: 2.5,
+          alpha: 0.9,
+          life: 0,
+          maxLife: 0.9 + Math.random() * 0.4
+        });
       }
 
       // 12. Ambient Environmental Particles
