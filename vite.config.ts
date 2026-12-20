@@ -5,7 +5,14 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
+  // Versão do build: commit da Vercel (ou "local") e hora em que o build rodou.
+  const buildSha = (process.env.VERCEL_GIT_COMMIT_SHA || 'local').slice(0, 7);
+  const buildTime = new Date().toISOString();
   return {
+    define: {
+      __BUILD_SHA__: JSON.stringify(buildSha),
+      __BUILD_TIME__: JSON.stringify(buildTime),
+    },
     plugins: [
       react(),
       tailwindcss(),

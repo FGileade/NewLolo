@@ -21,7 +21,7 @@ import { PixelSpriteIcon } from './components/PixelSpriteIcon';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { auth, iniciarLogin, ssoPronto } from './sso';
 import { saveAndReturn } from './portal';
-import { acabouDeAtualizar, procurarAtualizacoes } from './updates';
+import { acabouDeAtualizar, procurarAtualizacoes, versaoDoBuild } from './updates';
 
 const SKIN_STORAGE_KEY = 'NEW_LOLO_HERO_SKIN_V1';
 const GFX_STORAGE_KEY = 'NEW_LOLO_GRAPHICS_MODE_V1';
@@ -457,6 +457,7 @@ export default function App() {
         {graphicsMode === '2D_GBA' && item('Efeito CRT', () => setCrtEnabled(value => !value), crtEnabled ? 'Ligado' : 'Desligado', undefined, crtEnabled)}
         <h3 className="pause-section">Atualizações</h3>
         {item('🔄 Procurar atualizações', () => { void handleCheckUpdates(); }, updateStatus)}
+        <p className="pause-note">{versaoDoBuild()}</p>
       </>;
     }
     if (panel.jornada === 'Fases') {

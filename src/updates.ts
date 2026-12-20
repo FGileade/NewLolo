@@ -48,3 +48,16 @@ export function acabouDeAtualizar(): boolean {
   sessionStorage.removeItem('guardioes_atualizado');
   return true;
 }
+
+declare const __BUILD_SHA__: string;
+declare const __BUILD_TIME__: string;
+
+/** Versão deste build e data/hora da publicação (horário de Brasília). */
+export function versaoDoBuild(): string {
+  const quando = new Date(__BUILD_TIME__).toLocaleString('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit',
+  });
+  return `Versão ${__BUILD_SHA__} · ${quando.replace(',', ' às')}`;
+}
