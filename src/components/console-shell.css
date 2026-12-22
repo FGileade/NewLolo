@@ -110,9 +110,9 @@
   width: auto;
   height: clamp(48px, 24%, 96px);
   padding: 6px;
-  border: 1px solid #ffffff99;
+  border: 1px solid #54a5f6b3;
   border-radius: 12px;
-  background: #0e101de6;
+  background: #0e101d;
   object-fit: contain;
   pointer-events: none;
 }
