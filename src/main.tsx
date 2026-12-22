@@ -1,6 +1,8 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { initCloudSave } from './cloudSave';
+import { initSso } from './sso';
 
 // Remove qualquer Service Worker / cache antigo de preview anterior para evitar carregar versão desatualizada
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
@@ -17,5 +19,9 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
     }
   }).catch(() => {});
 }
+
+// Login único e save na conta: sem estas chamadas o retorno do login não é tratado e nada é gravado.
+initSso();
+initCloudSave();
 
 createRoot(document.getElementById('root')!).render(<App />);

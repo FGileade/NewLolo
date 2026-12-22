@@ -98,7 +98,6 @@ export function ConsoleShell({
   const repeat = useRef<number | undefined>(undefined);
   const pointer = useRef<number | null>(null);
   const [showHint, setShowHint] = useState(false);
-  const [fullscreenFallback, setFullscreenFallback] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => {
     try {
       const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
@@ -289,17 +288,6 @@ export function ConsoleShell({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen, hasPanel, titleMenuOpen]);
 
-  async function toggleFullscreen() {
-    if (fullscreenFallback) {
-      setFullscreenFallback(false);
-    } else if (document.fullscreenElement) {
-      await document.exitFullscreen();
-    } else {
-      try { await shell.current?.requestFullscreen(); }
-      catch { setFullscreenFallback(true); }
-    }
-  }
-
   // Teclado com a PAUSA aberta ou nas telas de título, fim de jogo e vitória
   const keyActionRef = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
@@ -470,7 +458,7 @@ export function ConsoleShell({
     <section
       ref={shell}
       id="lolo-console"
-      className={`gba${fullscreenFallback ? ' pseudo' : ''}`}
+      className="gba"
       data-theme={theme === 'blue' ? undefined : theme}
       aria-label={appAriaLabel}
       onContextMenu={event => event.preventDefault()}
@@ -557,9 +545,6 @@ export function ConsoleShell({
                       <span className="theme-swatch" style={{ background: swatch }} aria-hidden="true" />{label}
                     </button>
                   ))}
-                  <button type="button" className="pause-item" onClick={toggleFullscreen}>
-                    Tela cheia<small>Liga ou desliga</small>
-                  </button>
                   {consoleExtraContent}
                 </>}
               </div>
