@@ -535,6 +535,7 @@ export default function App() {
                 <PixelSpriteIcon spriteKey={spriteAtlas.getHeroSpriteKey(heroSkin)} alt="" className="lolo-title-hero" />
               </div>
             </div>
+            <img className="gileade-title-logo" src="/brand/logo-oficial-azul-v1.png" alt="Gileade Games" width={455} height={497} />
             <h1 className="lolo-title-name">
               <img src="/assets/castle-night/wordmark.png" alt="Guardiões do Castelo" />
             </h1>
