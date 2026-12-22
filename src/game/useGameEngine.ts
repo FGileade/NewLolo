@@ -219,12 +219,14 @@ export function useGameEngine(options?: UseGameEngineOptions) {
   const highScoreRef = useRef<number>(highScore);
   highScoreRef.current = highScore;
 
-  // Progresso trazido da nuvem (conta Gileade): só soma, nunca tira salas liberadas.
+  // Progresso trazido da conta: entrada, troca de slot ou saída da conta. Vale o que veio do slot.
   useEffect(() => {
     const onProgress = () => {
       const saved = readSavedProgress();
-      setUnlockedLevel((prev) => Math.max(prev, saved.unlockedLevel));
-      setHighScore((prev) => Math.max(prev, saved.highScore));
+      unlockedLevelRef.current = saved.unlockedLevel;
+      highScoreRef.current = saved.highScore;
+      setUnlockedLevel(saved.unlockedLevel);
+      setHighScore(saved.highScore);
     };
     window.addEventListener('newlolo:progress', onProgress);
     return () => window.removeEventListener('newlolo:progress', onProgress);

@@ -313,3 +313,58 @@
 #lolo-console .pausa-panel {
   touch-action: pan-y;
 }
+
+/* Controle conectado: só a imagem do jogo, sem carcaça, console nem controle digital (src/gileade/tela.ts liga o atributo). */
+html[data-gg-controle] #lolo-console {
+  box-sizing: border-box;
+  display: grid;
+  grid-template: "screen" minmax(0, 1fr) / minmax(0, 1fr);
+  gap: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  min-height: 0;
+  padding: 0;
+  background: #05060f;
+  box-shadow: none;
+}
+html[data-gg-controle] #lolo-console::before,
+html[data-gg-controle] #lolo-console > :is([data-area=l], [data-area=r], [data-area=dpad], [data-area=ab], [data-area=meta], [data-area=logo], [data-area=spk], .gba-gear) {
+  display: none;
+}
+html[data-gg-controle] #lolo-console [data-area=screen] {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  container-type: size;
+}
+html[data-gg-controle] #lolo-console .gba-tela {
+  width: min(100cqw, 150cqh);
+  height: auto;
+  aspect-ratio: 3 / 2;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+html[data-gg-controle] #lolo-console .gba-tela:has(.gba-lolo-stage) {
+  width: min(100cqw, calc(100cqh - var(--game-hud-height)));
+  height: auto;
+  aspect-ratio: auto;
+}
+html[data-gg-controle] #lolo-console .gba-tela:has(.gba-lolo-stage) .gba-lolo-board {
+  position: relative;
+  inset: auto;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  margin-top: var(--game-hud-height);
+}
+html[data-gg-controle] #lolo-console .gba-tela:has(.gba-lolo-stage) .gba-lolo-stage {
+  width: 100%;
+  height: 100%;
+}

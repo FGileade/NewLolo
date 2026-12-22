@@ -20,7 +20,11 @@ import { EndingScreen } from './components/EndingScreen';
 import { PixelSpriteIcon } from './components/PixelSpriteIcon';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { auth, iniciarLogin, ssoPronto } from './sso';
-import { saveAndReturn } from './portal';
+import { activeSlot, listSlots, loadSlot, saveToSlot } from './cloudSave';
+import {
+  abrirCarregar, abrirInstalador, abrirSalvar, abrirSuporte, iniciarTela, iniciarVoltar, irParaPlataforma,
+  jogoInstalado, observarInstalacao,
+} from './gileade';
 import { acabouDeAtualizar, procurarAtualizacoes, versaoDoBuild } from './updates';
 
 const SKIN_STORAGE_KEY = 'NEW_LOLO_HERO_SKIN_V1';
@@ -45,7 +49,6 @@ export default function App() {
   // Entrada padrão Gileade: Login ou Jogar como convidado (escolha de convidado vale nesta aba).
   const [entry, setEntry] = useState<'carregando' | 'escolher' | 'convidado' | 'conta'>('carregando');
   const [accountName, setAccountName] = useState<string | undefined>();
-  const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     let stop: (() => void) | undefined;
     let alive = true;
@@ -72,11 +75,12 @@ export default function App() {
     sessionStorage.setItem('gge_entrada', 'convidado');
     void signOut(auth);
   }, []);
-  const handleSaveAndReturn = useCallback(() => {
-    if (leaving) return;
-    setLeaving(true);
-    void saveAndReturn();
-  }, [leaving]);
+  // Instalar: some quando o jogo já está instalado neste aparelho.
+  const [installed, setInstalled] = useState(jogoInstalado);
+  useEffect(() => observarInstalacao(() => setInstalled(jogoInstalado())), []);
+  const handleInstall = useCallback(() => {
+    abrirInstalador({ nome: 'Guardiões do Castelo', icone: '/icons/icon-192x192.png' });
+  }, []);
   const [muted, setMuted] = useState(sound.getIsMuted());
   const wasPlayingRef = useRef(false);
 
@@ -324,6 +328,42 @@ export default function App() {
     setScreen('TITLE');
   };
 
+  // Padrão Gileade Games: tela cheia, controle e botão voltar olham sempre para o estado atual.
+  const shellRef = useRef({ pause: () => {}, paused: () => false as boolean, back: () => false as boolean });
+  shellRef.current = {
+    pause: () => {
+      if (screen !== 'PLAYING') return;
+      setActivePanel(DEFAULT_PANEL);
+      openPause('jornada');
+    },
+    paused: () => screen === 'PAUSED' || activePanel !== null,
+    back: () => {
+      if (activePanel) closeAllPanels(true);
+      else if (screen === 'PLAYING') shellRef.current.pause();
+      else if (screen === 'PAUSED') closeAllPanels(true);
+      else if (screen !== 'TITLE') handleGoHome();
+      else if (titleMenuOpen) setTitleMenuOpen(false);
+      else return false;
+      return true;
+    },
+  };
+  useEffect(() => {
+    iniciarTela({ pausar: () => shellRef.current.pause(), pausado: () => shellRef.current.paused() });
+    return iniciarVoltar(() => shellRef.current.back());
+  }, []);
+
+  const handleSave = () => abrirSalvar({
+    conta: entry === 'conta',
+    listar: listSlots,
+    slotEmUso: activeSlot,
+    gravar: saveToSlot,
+    nota: 'O save guarda o andar; a sala em andamento recomeça.',
+    aoContinuar: () => closeAllPanels(true),
+    aoSair: handleGoHome,
+    aoEntrar: handleLogin,
+  });
+  const handleLoad = () => abrirCarregar({ listar: listSlots, carregar: loadSlot, aoCarregar: handleContinueGame });
+
   const statusBar = inMatch ? (
     <>
       <span>Andar {currentLevelIndex + 1}/{LEVELS.length}</span>
@@ -399,8 +439,11 @@ export default function App() {
         else setRestartArmed(true);
       }, restartArmed ? 'A sala volta ao começo' : 'Pede confirmação')}
       {entry === 'conta'
-        ? item(leaving ? 'Salvando…' : 'Salvar e voltar ao Gileade Games', handleSaveAndReturn, 'Salva na conta e abre a plataforma', 'save')
-        : item(leaving ? 'Saindo…' : 'Voltar ao Gileade Games', handleSaveAndReturn, 'Convidado não salva. Abre a plataforma', 'save')}
+        ? item('Salvar', handleSave, 'Escolha o slot e continue, saia ou volte à plataforma', 'save')
+        : <>
+            {item('Login para salvar', handleSave, 'Convidado joga sem salvar', 'save')}
+            {item('Retornar à Gileade Games', irParaPlataforma, 'Abre a plataforma')}
+          </>}
       {item('Sair para o título', handleGoHome, entry === 'conta' ? 'As salas liberadas ficam na conta' : 'Convidado: as salas liberadas valem só nesta visita', 'quit')}
     </>
   ) : screen === 'GAME_OVER' ? (
@@ -460,6 +503,9 @@ export default function App() {
         <h3 className="pause-section">Atualizações</h3>
         {item('🔄 Procurar atualizações', () => { void handleCheckUpdates(); }, updateStatus)}
         <p className="pause-note" style={{ whiteSpace: 'pre-line' }}>{versaoDoBuild()}</p>
+        <h3 className="pause-section">Aplicativo</h3>
+        {!installed && item('Instalar o jogo', handleInstall, 'Fica no aparelho, com ícone próprio')}
+        {item('Ajuda e suporte', () => abrirSuporte('o Guardiões do Castelo'), 'WhatsApp e e-mail da Gileade Hub')}
       </>;
     }
     if (panel.jornada === 'Fases') {
@@ -543,13 +589,16 @@ export default function App() {
               <div className="main-menu">
                 {titleMenuOpen && entry === 'escolher' ? (
                   <>
-                    <button className="option" type="button" onClick={handleLogin}>Login</button>
+                    <button className="option" type="button" data-sem-tela-cheia onClick={handleLogin}>Login</button>
                     <button className="option" type="button" onClick={handleGuest}>Jogar como convidado</button>
                   </>
                 ) : titleMenuOpen ? (
                   <>
                     {hasProgress && <button className="option" type="button" onClick={handleContinueGame}>Continuar</button>}
                     <button className="option" type="button" onClick={handleStartNewGame}>Novo jogo</button>
+                    {entry === 'conta' && hasProgress && (
+                      <button className="option" type="button" onClick={handleLoad}>Carregar partida</button>
+                    )}
                     {entry === 'conta' && (
                       <button className="option" type="button" onClick={handleSignOut}>Sair da conta</button>
                     )}
@@ -564,9 +613,10 @@ export default function App() {
                   <span className="hint-info" style={{ fontStyle: 'italic' }}>
                     “Guarde bem o seu coração, porque dele procedem as fontes da vida.” — Pv 4:23 (NAA)
                   </span>
-                  {entry === 'escolher' && <span className="hint-info">Login salva o progresso na conta · convidado joga sem salvar</span>}
+                  {entry === 'escolher' && <span className="hint-info">Login salva o progresso na sua conta Gileade Games. Convidado joga sem salvar.</span>}
                   {entry === 'conta' && <span className="hint-info">Conta: {accountName ?? 'Gileade Games'} · progresso salvo na conta</span>}
                   {entry === 'convidado' && <span className="hint-info">Convidado: o progresso não é salvo. Entre com a conta para salvar</span>}
+                  {!installed && <button className="hint" type="button" data-console-shortcut onClick={handleInstall}>Instalar o jogo</button>}
                   <button className="hint" type="button" data-console-shortcut onClick={handleBackPanel}><kbd>B</kbd> Voltar</button>
                 </div>
               )}
