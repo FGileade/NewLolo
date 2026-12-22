@@ -31,8 +31,8 @@ import {
 } from './types';
 import { LEVELS } from './levels';
 import { sound } from './sound';
+import { readProgressRaw, writeProgressRaw } from '../progressStore';
 
-const SAVE_KEY = 'NEW_LOLO_GBA_SAVE_V2';
 
 interface SavedProgress {
   firstRoomId?: number;
@@ -49,7 +49,7 @@ export interface UseGameEngineOptions {
 
 function readSavedProgress(): { unlockedLevel: number; highScore: number } {
   try {
-    const savedStr = localStorage.getItem(SAVE_KEY);
+    const savedStr = readProgressRaw();
     if (savedStr) {
       const saved: SavedProgress = JSON.parse(savedStr);
       // Older saves include M1-1 at index zero.
@@ -286,7 +286,7 @@ export function useGameEngine(options?: UseGameEngineOptions) {
         currentLevelIndex: currentIdx,
         highScore: nextHigh
       };
-      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      writeProgressRaw(JSON.stringify(data));
       window.dispatchEvent(new Event('newlolo:save'));
     } catch {
       // ignore storage errors
