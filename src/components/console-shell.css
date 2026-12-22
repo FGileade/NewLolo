@@ -103,16 +103,13 @@
 /* Logomarca oficial da plataforma: continua visível com o console escondido */
 #campaign .gileade-title-logo {
   position: absolute;
-  top: 10px;
-  left: 10px;
+  top: 6px;
+  left: 6px;
   z-index: 3;
   box-sizing: border-box;
   width: auto;
-  height: clamp(48px, 24%, 96px);
-  padding: 6px;
-  border: 1px solid #54a5f6b3;
-  border-radius: 12px;
-  background: #0e101d;
+  height: clamp(40px, 14%, 56px);
+  filter: drop-shadow(0 1px 3px #000000d9);
   object-fit: contain;
   pointer-events: none;
 }
