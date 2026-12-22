@@ -131,7 +131,7 @@ export function abrirTela(titulo: string, aoVoltar?: () => void): Tela {
     voltar: () => (aoVoltar ? aoVoltar() : tela.fechar()),
     trocar: (...conteudo) => {
       caixa.replaceChildren(...conteudo.filter((c): c is Node | string => Boolean(c)));
-      if (topo() === tela) focar(caixa.querySelector<HTMLElement>('[data-foco]') ?? itens()[0]);
+      if (topo() === tela) focar(caixa.querySelector<HTMLElement>('[data-foco]') ?? itens().find((i) => !i.classList.contains('fechar')) ?? itens()[0]);
     },
     fechar: () => {
       const i = pilha.indexOf(tela);
