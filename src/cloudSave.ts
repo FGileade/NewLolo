@@ -1,12 +1,11 @@
-// Save na nuvem para quem entrou com a conta Gileade. Convidado continua só no aparelho.
+// Save só com login: o progresso fica na conta e na memória enquanto o jogo está aberto. Convidado joga sem salvar.
 // Um documento: jogadores/{uid}/jogos/new-lolo/slots/main com o progresso (salas liberadas e recorde).
 import { doc, getDoc, getFirestore, serverTimestamp, setDoc } from 'firebase/firestore/lite';
 import { onAuthStateChanged } from 'firebase/auth';
 import { LEVELS } from './game/levels';
+import { clearLegacyProgress, DEVICE_SAVE_POLICY, readProgressRaw, takeLegacyProgress, writeProgressRaw } from './progressStore';
 import { app, auth } from './sso';
 
-const SAVE_KEY = 'NEW_LOLO_GBA_SAVE_V2';
-const OWNER_KEY = 'NEW_LOLO_SAVE_OWNER_V1';
 
 type Progress = { firstRoomId: number; unlockedLevel: number; currentLevelIndex: number; highScore: number };
 
@@ -40,43 +39,75 @@ const same = (a: Progress, b: Progress) =>
   a.unlockedLevel === b.unlockedLevel && a.currentLevelIndex === b.currentLevelIndex && a.highScore === b.highScore;
 
 let queue: Promise<void> = Promise.resolve();
+let loadedFor: string | null = null;
+let dirty = false;
+
+function parse(raw: string | null): Progress {
+  try {
+    return normalize(JSON.parse(raw ?? 'null'));
+  } catch {
+    return empty();
+  }
+}
+const hasProgress = (p: Progress) => p.unlockedLevel > 0 || p.highScore > 0;
+
+async function upload(uid: string) {
+  const progress = parse(readProgressRaw());
+  dirty = false;
+  if (hasProgress(progress)) await setDoc(ref(uid), { version: 1, savedAt: serverTimestamp(), progress });
+}
+
+/** Primeiro acesso da conta nesta aba: soma o da conta, o desta aba e (se for levar) o do aparelho. */
+async function load(uid: string) {
+  const snapshot = await getDoc(ref(uid));
+  if (auth.currentUser?.uid !== uid) return;
+  const cloud = snapshot.exists() ? normalize(snapshot.data().progress) : null;
+  let merged = parse(readProgressRaw());
+  if (cloud) merged = merge(merged, cloud);
+  if (DEVICE_SAVE_POLICY === 'levar') {
+    const legacy = takeLegacyProgress(uid);
+    if (legacy) merged = merge(merged, parse(legacy));
+  }
+  writeProgressRaw(JSON.stringify(merged));
+  loadedFor = uid;
+  window.dispatchEvent(new Event('newlolo:progress'));
+  if (hasProgress(merged) && !(cloud && same(cloud, merged))) dirty = true;
+  if (dirty) await upload(uid);
+  clearLegacyProgress(uid);
+}
 
 async function sync() {
   const user = auth.currentUser;
-  if (!user) return;
-  const snapshot = await getDoc(ref(user.uid));
-  const cloud = snapshot.exists() ? normalize(snapshot.data().progress) : null;
-  const owner = localStorage.getItem(OWNER_KEY);
-  let local = empty();
-  try {
-    local = normalize(JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null'));
-  } catch {
-    // save ilegível: começa do zero
+  if (!user) {
+    loadedFor = null;
+    dirty = false;
+    writeProgressRaw(null);
+    if (DEVICE_SAVE_POLICY === 'descartar') clearLegacyProgress(null);
+    return;
   }
-  // Aparelho compartilhado: o progresso de outra conta não se mistura com esta. Convidado (sem dono) passa para a conta.
-  const base = owner && owner !== user.uid ? empty() : local;
-  const merged = cloud ? merge(base, cloud) : base;
-  localStorage.setItem(SAVE_KEY, JSON.stringify(merged));
-  localStorage.setItem(OWNER_KEY, user.uid);
-  window.dispatchEvent(new Event('newlolo:progress'));
-  const hasProgress = merged.unlockedLevel > 0 || merged.highScore > 0;
-  if (hasProgress && !(cloud && same(cloud, merged))) {
-    await setDoc(ref(user.uid), { version: 1, savedAt: serverTimestamp(), progress: merged });
-  }
+  if (loadedFor !== user.uid) await load(user.uid);
+  else if (dirty) await upload(user.uid);
 }
 
 function schedule() {
-  queue = queue.then(sync).catch(() => undefined);
+  queue = queue.then(sync).catch(() => {
+    if (auth.currentUser) dirty = true;
+  });
   return queue;
 }
 
-/** Grava agora na nuvem (se houver conta) e espera terminar. */
+/** Grava agora na conta (se houver) e espera terminar. */
 export function flushCloudSave(): Promise<void> {
   return schedule();
 }
 
 export function initCloudSave() {
+  if (DEVICE_SAVE_POLICY === 'descartar') clearLegacyProgress(null);
   onAuthStateChanged(auth, () => void schedule());
   window.addEventListener('online', () => void schedule());
-  window.addEventListener('newlolo:save', () => void schedule());
+  window.addEventListener('newlolo:save', () => {
+    if (!auth.currentUser) return;
+    dirty = true;
+    void schedule();
+  });
 }

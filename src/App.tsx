@@ -398,8 +398,10 @@ export default function App() {
         if (restartArmed) handleRestartRoom();
         else setRestartArmed(true);
       }, restartArmed ? 'A sala volta ao começo' : 'Pede confirmação')}
-      {item(leaving ? 'Salvando…' : 'Salvar e voltar ao Gileade Games', handleSaveAndReturn, 'Salva e abre a plataforma', 'save')}
-      {item('Sair para o título', handleGoHome, 'As salas liberadas ficam guardadas', 'quit')}
+      {entry === 'conta'
+        ? item(leaving ? 'Salvando…' : 'Salvar e voltar ao Gileade Games', handleSaveAndReturn, 'Salva na conta e abre a plataforma', 'save')
+        : item(leaving ? 'Saindo…' : 'Voltar ao Gileade Games', handleSaveAndReturn, 'Convidado não salva. Abre a plataforma', 'save')}
+      {item('Sair para o título', handleGoHome, entry === 'conta' ? 'As salas liberadas ficam na conta' : 'Convidado: as salas liberadas valem só nesta visita', 'quit')}
     </>
   ) : screen === 'GAME_OVER' ? (
     <>
@@ -561,8 +563,9 @@ export default function App() {
                   <span className="hint-info" style={{ fontStyle: 'italic' }}>
                     “Guarde bem o seu coração, porque dele procedem as fontes da vida.” — Pv 4:23 (NAA)
                   </span>
-                  {entry === 'escolher' && <span className="hint-info">Login salva na nuvem · convidado, só neste aparelho</span>}
-                  {entry === 'conta' && <span className="hint-info">Conta: {accountName ?? 'Gileade Games'}</span>}
+                  {entry === 'escolher' && <span className="hint-info">Login salva o progresso na conta · convidado joga sem salvar</span>}
+                  {entry === 'conta' && <span className="hint-info">Conta: {accountName ?? 'Gileade Games'} · progresso salvo na conta</span>}
+                  {entry === 'convidado' && <span className="hint-info">Convidado: o progresso não é salvo. Entre com a conta para salvar</span>}
                   <button className="hint" type="button" data-console-shortcut onClick={handleBackPanel}><kbd>B</kbd> Voltar</button>
                 </div>
               )}
