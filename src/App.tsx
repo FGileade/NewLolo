@@ -22,6 +22,7 @@ import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { auth, iniciarLogin, ssoPronto } from './sso';
 import { saveAndReturn } from './portal';
 import { acabouDeAtualizar, procurarAtualizacoes, versaoDoBuild } from './updates';
+import gileadeLogo from './components/gileade-console-logo.png';
 
 const SKIN_STORAGE_KEY = 'NEW_LOLO_HERO_SKIN_V1';
 const GFX_STORAGE_KEY = 'NEW_LOLO_GRAPHICS_MODE_V1';
@@ -535,6 +536,7 @@ export default function App() {
                 <PixelSpriteIcon spriteKey={spriteAtlas.getHeroSpriteKey(heroSkin)} alt="" className="lolo-title-hero" />
               </div>
             </div>
+            <img className="gileade-title-logo" src={gileadeLogo} alt="Gileade Games" width={455} height={497} />
             <h1 className="lolo-title-name">
               <img src="/assets/castle-night/wordmark.png" alt="Guardiões do Castelo" />
             </h1>

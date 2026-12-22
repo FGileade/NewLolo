@@ -100,6 +100,22 @@
     url('/assets/castle-night/title-courtyard.png') center / cover no-repeat #101c38;
   image-rendering: pixelated;
 }
+/* Logomarca oficial da plataforma: continua visível com o console escondido */
+#campaign .gileade-title-logo {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  box-sizing: border-box;
+  width: auto;
+  height: clamp(48px, 24%, 96px);
+  padding: 6px;
+  border: 1px solid #ffffff99;
+  border-radius: 12px;
+  background: #0e101de6;
+  object-fit: contain;
+  pointer-events: none;
+}
 .lolo-title-hero {
   width: auto;
   height: 20%;
