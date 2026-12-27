@@ -44,6 +44,6 @@
 - **Personagens, Desfazer e nomes bíblicos (`src/App.tsx`, `src/game/useGameEngine.ts`, `src/game/levels.ts`, `src/components/LevelSelectModal.tsx`, `src/components/NESHud.tsx`, `src/components/MobileControls.tsx`, `src/components/StoryModal.tsx`, `src/components/TitleScreen.tsx`, `src/components/EndingScreen.tsx`)**: personagens renomeados para **A Guardiã** (`BLUE_HERO`, cabelos longos e capa azul) e **O Guardião** (`GREEN_NINJA`, capa escura/dourada); opção **Desfazer** ocultada da interface e desabilitada no motor (`undo` virou no-op); todos os 5 mundos e 49 andares renomeados para temas bíblicos coerentes com Provérbios 4:23 (`Pátio da Vigília`, `Jardim das Águas Vivas`, `Cavernas do Discernimento`, `Templo da Luz` e `Torre da Firmeza`, culminando em `O Topo do Castelo`).
 
 ## Carcaça Xbox e volume (27/12/2026, branch `feat/carcaca-xbox`, PR em rascunho, NÃO publicar sem o sim do Gileade)
-- Carcaça preta "Verde-escuro" é o padrão; quem já jogava passa uma vez (`NEW_LOLO_CONSOLE_THEME_V`). As 4 cores continuam. A embaixo (verde), B à direita (vermelho); o jogo não usa X e Y, então não há esses botões.
+- Carcaça "Preto" é o padrão; quem já jogava passa uma vez (`NEW_LOLO_CONSOLE_THEME_V`). As 4 cores continuam. A embaixo (verde), B à direita (vermelho); o jogo não usa X e Y, então não há esses botões.
 - Configurações > Áudio ganhou Volume (Alto, Médio, Baixo).
 - Visto no Chrome headless (844x390, 800x360, 390x844, 1280x800); sem celular real. Volta: fechar o PR.

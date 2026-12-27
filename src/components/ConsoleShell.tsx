@@ -29,7 +29,7 @@ const THEME_STORAGE_KEY = 'NEW_LOLO_CONSOLE_THEME';
 const THEME_VERSION_KEY = 'NEW_LOLO_CONSOLE_THEME_V';
 const DEFAULT_THEME: Theme = 'xbox';
 const themes: { id: Theme; label: string; swatch: string }[] = [
-  { id: 'xbox', label: 'Verde-escuro', swatch: '#14161a' },
+  { id: 'xbox', label: 'Preto', swatch: '#14161a' },
   { id: 'mario', label: 'Vermelho', swatch: '#d9473f' },
   { id: 'blue', label: 'Azul', swatch: '#405fb0' },
   { id: 'zelda', label: 'Verde', swatch: '#5ca866' },
