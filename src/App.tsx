@@ -82,6 +82,7 @@ export default function App() {
     abrirInstalador({ nome: 'Guardiões do Castelo', icone: '/icons/icon-192x192.png' });
   }, []);
   const [muted, setMuted] = useState(sound.getIsMuted());
+  const [volume, setVolume] = useState(sound.getVolume());
   const wasPlayingRef = useRef(false);
 
   // Configurações › Procurar atualizações
@@ -486,7 +487,10 @@ export default function App() {
       );
     }
     if (panel.tab === 'config') {
-      if (panel.config === 'Áudio') return item('Som', handleToggleMute, muted ? 'Desligado' : 'Ligado', undefined, !muted);
+      if (panel.config === 'Áudio') return <>
+        {item('Som', handleToggleMute, muted ? 'Desligado' : 'Ligado', undefined, !muted)}
+        {item('Volume', () => setVolume(sound.cycleVolume()), volume)}
+      </>;
       if (panel.config === 'Personagem') {
         return HERO_OPTIONS.map(option => (
           <button type="button" key={option.id} aria-pressed={heroSkin === option.id}

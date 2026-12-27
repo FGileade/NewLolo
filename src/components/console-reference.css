@@ -1454,3 +1454,25 @@
     display: none;
   }
 }
+
+/* Carcaça padrão (preta, botões no esquema Xbox): A embaixo em verde, B à direita em vermelho. */
+.gba[data-theme=xbox] {
+  --con-body: #14161a;
+  --con-edge: #050607;
+  --con-face: #2a2d33;
+  --con-btn: #23262c;
+  --con-txt: #f2f4f7;
+  --con-label: #cfd4dc;
+  --dpad-face: #2f333a;
+  --ab-face: #24262b;
+  background: linear-gradient(145deg,#4a4e56,#1b1d21 30%,#08090b 62%,#26292f);
+}
+.gba[data-theme=xbox] .gba-ombro {
+  background: linear-gradient(145deg,#50555e,#23262c 60%,#101215);
+  color: #f2f4f7;
+}
+/* Lugares do Xbox em qualquer tamanho de tela: A embaixo à esquerda, B acima à direita. */
+#lolo-console[data-theme=xbox] .gba-ab button.a { left: 4px; bottom: 6px; top: auto; right: auto; }
+#lolo-console[data-theme=xbox] .gba-ab button.b { right: 4px; top: 6px; bottom: auto; left: auto; }
+.gba[data-theme=xbox] .gba-ab button.a { color: #7ed04a; }
+.gba[data-theme=xbox] .gba-ab button.b { color: #ff6b60; }

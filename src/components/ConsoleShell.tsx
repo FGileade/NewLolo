@@ -23,11 +23,13 @@ export interface ConsolePanel {
 }
 export const DEFAULT_PANEL: ConsolePanel = { tab: 'jornada', config: 'Jogo', jornada: 'Partida' };
 
-type Theme = 'mario' | 'blue' | 'zelda' | 'metroid';
+type Theme = 'xbox' | 'mario' | 'blue' | 'zelda' | 'metroid';
 
 const THEME_STORAGE_KEY = 'NEW_LOLO_CONSOLE_THEME';
-const DEFAULT_THEME: Theme = 'mario';
+const THEME_VERSION_KEY = 'NEW_LOLO_CONSOLE_THEME_V';
+const DEFAULT_THEME: Theme = 'xbox';
 const themes: { id: Theme; label: string; swatch: string }[] = [
+  { id: 'xbox', label: 'Preto', swatch: '#14161a' },
   { id: 'mario', label: 'Vermelho', swatch: '#d9473f' },
   { id: 'blue', label: 'Azul', swatch: '#405fb0' },
   { id: 'zelda', label: 'Verde', swatch: '#5ca866' },
@@ -100,6 +102,11 @@ export function ConsoleShell({
   const [showHint, setShowHint] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => {
     try {
+      // Padrão Xbox: quem já jogava passa uma vez; a escolha feita depois é respeitada.
+      if (localStorage.getItem(THEME_VERSION_KEY) !== '2') {
+        localStorage.setItem(THEME_STORAGE_KEY, DEFAULT_THEME);
+        localStorage.setItem(THEME_VERSION_KEY, '2');
+      }
       const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
       return themes.find(({ id }) => id === savedTheme)?.id ?? DEFAULT_THEME;
     } catch { return DEFAULT_THEME; }
