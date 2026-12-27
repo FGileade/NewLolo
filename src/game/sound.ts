@@ -6,6 +6,19 @@
 
 import { WorldTheme } from './types';
 
+export type VolumeLevel = 'Alto' | 'Médio' | 'Baixo';
+const VOLUME_KEY = 'NEW_LOLO_VOLUME';
+const VOLUME_GAIN: Record<VolumeLevel, number> = { Alto: 1, Médio: 0.55, Baixo: 0.25 };
+
+function readVolume(): VolumeLevel {
+  try {
+    const saved = localStorage.getItem(VOLUME_KEY);
+    return saved === 'Médio' || saved === 'Baixo' ? saved : 'Alto';
+  } catch {
+    return 'Alto';
+  }
+}
+
 class GBASoundManager {
   private ctx: AudioContext | null = null;
   private musicGain: GainNode | null = null;
@@ -15,6 +28,7 @@ class GBASoundManager {
 
   private isMuted: boolean = false;
   private isMusicMuted: boolean = false;
+  private volume: VolumeLevel = readVolume();
   private sfxVolume: number = 0.55;
   private musicVolume: number = 0.4;
 
@@ -29,7 +43,7 @@ class GBASoundManager {
       this.ctx = new AudioCtx();
 
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.setValueAtTime(this.isMuted ? 0 : 1, this.ctx.currentTime);
+      this.masterGain.gain.setValueAtTime(this.isMuted ? 0 : VOLUME_GAIN[this.volume], this.ctx.currentTime);
       this.masterGain.connect(this.ctx.destination);
 
       // GBA warm DAC output filter (simulates GBA speaker / headphone warmth ~9kHz lowpass)
@@ -59,8 +73,20 @@ class GBASoundManager {
   public setMute(muted: boolean) {
     this.isMuted = muted;
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setValueAtTime(muted ? 0 : 1, this.ctx.currentTime);
+      this.masterGain.gain.setValueAtTime(muted ? 0 : VOLUME_GAIN[this.volume], this.ctx.currentTime);
     }
+  }
+
+  public getVolume(): VolumeLevel {
+    return this.volume;
+  }
+
+  /** Passa para o próximo nível: Alto, Médio, Baixo. */
+  public cycleVolume(): VolumeLevel {
+    this.volume = this.volume === 'Alto' ? 'Médio' : this.volume === 'Médio' ? 'Baixo' : 'Alto';
+    try { localStorage.setItem(VOLUME_KEY, this.volume); } catch { /* vale só nesta visita */ }
+    this.setMute(this.isMuted);
+    return this.volume;
   }
 
   public toggleMute(): boolean {
